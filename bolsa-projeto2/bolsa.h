@@ -57,7 +57,8 @@ typedef enum {
     LOG_ORDEM_REJEITADA,
     LOG_BLOQUEIO_TEMP,
     LOG_DEADLOCK_DETETADO,
-    LOG_ROLLBACK
+    LOG_ROLLBACK,
+    LOG_INFO                // mensagens gerais (arranque, fim, traders)
 } TipoLog;
 
 extern const char *const log_nomes[];
@@ -133,6 +134,7 @@ extern int n_corretoras;
 extern int duracao_seg;
 extern int periodo_sup_ms;
 extern int modo_ordem_fixa;
+extern unsigned int semente;
 
 // Funcoes da Clearing House e Supervisora (Vasco)
 void clearing_init(int num_contas, int num_acoes);
@@ -153,5 +155,9 @@ void log_evento(TipoLog tipo, int id_thread, const char *mensagem);
 void contas_liquidar_dinheiro(int origem, int destino, Dinheiro valor);
 void contas_liquidar_acoes(int origem, int destino, int id_acao, int quantidade);
 void ordem_notificar(Ordem *ordem, ResultadoTransacao resultado);
+void contas_destruir(void);
+void mercado_destruir(void);
+Dinheiro mercado_preco(int id_acao);
+void mercado_acordar_todos(void);
 
 #endif
