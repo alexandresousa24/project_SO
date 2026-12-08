@@ -116,6 +116,13 @@ typedef struct {
     pthread_mutex_t mutex;              // Nivel 3
 } Grafo;
 
+// Contadores de cada trader. So a propria thread escreve, o main le depois do join.
+typedef struct {
+    int executadas;
+    int rejeitadas;         // inclui as que expiraram no livro
+    int abortadas;
+} Estatisticas;
+
 // Indices dos recursos
 #define REC_DINHEIRO(conta)         (conta)
 #define REC_ACOES(conta, acao)      (MAX_TRADERS + (conta) * MAX_ACOES + (acao))
@@ -126,6 +133,7 @@ extern Acao acoes[MAX_ACOES];
 extern Recurso recursos[MAX_RECURSOS];
 extern Transacao transacoes[MAX_TRADERS];
 extern Grafo grafo_espera;
+extern Estatisticas estatisticas[MAX_TRADERS];
 
 extern atomic_int a_terminar;
 extern int n_traders;
@@ -159,5 +167,9 @@ void contas_destruir(void);
 void mercado_destruir(void);
 Dinheiro mercado_preco(int id_acao);
 void mercado_acordar_todos(void);
+EstadoOrdem mercado_submeter(Ordem *ordem);
+int contas_reservar(const Ordem *ordem);     // 1 = reservou, 0 = nao tem que chegue
+void contas_libertar(const Ordem *ordem);    // devolve a reserva do que falta executar
+void contas_devolver_dinheiro(int conta, Dinheiro valor);
 
 #endif

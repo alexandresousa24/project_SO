@@ -1,8 +1,8 @@
 /*
  * trader.c — threads dos investidores (Pessoa A)
  *
- * Por agora o trader ainda NÃO compra nem vende.
- * Só repete: analisar o mercado, escrever no log, fazer uma pausa.
+ * Cada trader repete: analisar o mercado, submeter uma ordem,
+ * contar o resultado e fazer uma pausa.
  */
 #include <stdio.h>    /* snprintf */
 #include <stdlib.h>   /* rand_r */
@@ -24,6 +24,8 @@ static void analisar_mercado(unsigned int *minha_semente, int *acao,
     /* Preço atual mais ou menos 5% (entre 95% e 105%). */
     int percentagem = 95 + rand_r(minha_semente) % 11;
     *preco = mercado_preco(*acao) * percentagem / 100;
+    if (*preco < 1)
+        *preco = 1;     /* nunca menos de 1 cêntimo */
 }
 
 
@@ -37,6 +39,20 @@ static void pausa_aleatoria(unsigned int *minha_semente)
     /* 1 ms = 1 000 000 ns */
     struct timespec espera = { .tv_sec = 0, .tv_nsec = ms * 1000000L };
     nanosleep(&espera, NULL);
+}
+
+
+/* ------------------------------------------------------------------
+ * tratar_resultado: conta como acabou a ordem.
+ * ------------------------------------------------------------------ */
+static void tratar_resultado(int id, EstadoOrdem estado)
+{
+    if (estado == ESTADO_EXECUTADA)
+        estatisticas[id].executadas++;
+    else if (estado == ESTADO_ABORTADA)
+        estatisticas[id].abortadas++;
+    else
+        estatisticas[id].rejeitadas++;
 }
 
 
@@ -61,14 +77,22 @@ void *trader_thread(void *arg)
         analisar_mercado(&minha_semente, &acao, &tipo, &preco, &qtd);
 
         /* O preço está em cêntimos: /100 dá os euros, %100 os cêntimos. */
-        snprintf(mensagem, sizeof(mensagem), "a analisar %s: %s %d a %lld.%02lld",
+        snprintf(mensagem, sizeof(mensagem), "nova ordem %s: %s %d a %lld.%02lld",
                  acoes[acao].nome,
                  (tipo == ORDEM_COMPRA) ? "compra" : "venda",
                  qtd,
                  (long long)(preco / 100), (long long)(preco % 100));
         log_evento(LOG_INFO, id, mensagem);
 
-        /* FASE 2: aqui criar a ordem, submetê-la e tratar o resultado. */
+        /* A ordem vive nesta thread; submeter só volta quando terminar. */
+        Ordem ordem = {
+            .id_trader = id,
+            .id_acao = acao,
+            .tipo = tipo,
+            .preco = preco,
+            .quantidade = qtd
+        };
+        tratar_resultado(id, mercado_submeter(&ordem));
 
         pausa_aleatoria(&minha_semente);
     }

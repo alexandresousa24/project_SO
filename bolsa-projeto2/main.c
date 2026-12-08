@@ -1,7 +1,5 @@
 /*
  * main.c — arranque e fim da simulação (Pessoa A)
- *
- * Funções marcadas FASE 2 ficam para depois.
  */
 #include <limits.h>   /* INT_MAX */
 #include <stdio.h>
@@ -15,6 +13,7 @@ Acao      acoes[MAX_ACOES];
 Recurso   recursos[MAX_RECURSOS];
 Transacao transacoes[MAX_TRADERS];
 Grafo     grafo_espera;
+Estatisticas estatisticas[MAX_TRADERS];
 
 atomic_int a_terminar = 0;
 
@@ -187,15 +186,59 @@ static void limpar(void)
 }
 
 
-/* FASE 2: compara os totais finais com os iniciais. */
+/* ------------------------------------------------------------------
+ * verificar_totais: o dinheiro e as ações só mudam de dono, por isso
+ * os totais finais têm de ser iguais aos iniciais.
+ * Devolve 1 se bate certo, 0 se não. Chamada depois dos join.
+ * ------------------------------------------------------------------ */
 static int verificar_totais(void)
 {
-    return 1;
+    Dinheiro dinheiro = 0;
+    int ok = 1;
+
+    /* No fim não há ordens, por isso não pode haver nada reservado. */
+    for (int i = 0; i < n_traders; i++) {
+        dinheiro += contas[i].saldo_disp + contas[i].saldo_res;
+        if (contas[i].saldo_res != 0)
+            ok = 0;
+    }
+    if (dinheiro != SALDO_INICIAL * n_traders)
+        ok = 0;
+
+    for (int j = 0; j < n_acoes; j++) {
+        long total = 0;
+        for (int i = 0; i < n_traders; i++) {
+            total += contas[i].acoes_disp[j] + contas[i].acoes_res[j];
+            if (contas[i].acoes_res[j] != 0)
+                ok = 0;
+        }
+        if (total != (long)ACOES_INICIAIS * n_traders)
+            ok = 0;
+    }
+
+    printf("Verificação dos totais: %s\n", ok ? "OK" : "FALHOU");
+    return ok;
 }
 
-/* FASE 2: mostra executadas / rejeitadas / abortadas de cada trader. */
+
+/* ------------------------------------------------------------------
+ * mostrar_estatisticas: resultado das ordens e conta de cada trader.
+ * ------------------------------------------------------------------ */
 static void mostrar_estatisticas(void)
 {
+    for (int i = 0; i < n_traders; i++) {
+        printf("T%-3d corretora %d | executadas %d, rejeitadas/expiradas %d, "
+               "abortadas %d | saldo %lld.%02lld | ações",
+               i, contas[i].id_corretora,
+               estatisticas[i].executadas, estatisticas[i].rejeitadas,
+               estatisticas[i].abortadas,
+               (long long)(contas[i].saldo_disp / 100),
+               (long long)(contas[i].saldo_disp % 100));
+
+        for (int j = 0; j < n_acoes; j++)
+            printf(" %d", contas[i].acoes_disp[j]);
+        printf("\n");
+    }
 }
 
 
