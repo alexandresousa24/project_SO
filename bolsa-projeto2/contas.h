@@ -20,6 +20,7 @@ void contas_init(int num_contas, int num_acoes);
 void contas_destruir(void);
 int contas_reservar(const Ordem *ordem);     // 1 = reservou, 0 = nao tem que chegue
 void contas_libertar(const Ordem *ordem);    // devolve a reserva do que falta executar
+int contas_sem_reservas(int conta);          // 1 = nada reservado (saldo_res e acoes_res a zero)
 void contas_devolver_dinheiro(int conta, Dinheiro valor);
 void contas_liquidar_dinheiro(int origem, int destino, Dinheiro valor);
 void contas_liquidar_acoes(int origem, int destino, int id_acao, int quantidade);

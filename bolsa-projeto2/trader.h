@@ -15,4 +15,9 @@ extern Estatisticas estatisticas[MAX_TRADERS];
 
 void *trader_thread(void *arg);
 
+// Cenário da fase 3: dois traders com ordens cruzadas (ver trader.c).
+void trader_cruzado_preparar(void);
+void *trader_cruzado_thread(void *arg);
+void trader_cruzado_terminar(void);
+
 #endif

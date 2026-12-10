@@ -69,6 +69,23 @@ void contas_libertar(const Ordem *ordem)
 }
 
 
+/* Cada trader só tem uma ordem de cada vez: quando ela termina, nada deve ficar reservado. */
+int contas_sem_reservas(int conta)
+{
+    Conta *c = &contas[conta];
+    int ok;
+
+    pthread_mutex_lock(&c->mutex);
+    ok = (c->saldo_res == 0);
+    for (int j = 0; j < MAX_ACOES; j++)
+        if (c->acoes_res[j] != 0)
+            ok = 0;
+    pthread_mutex_unlock(&c->mutex);
+
+    return ok;
+}
+
+
 void contas_devolver_dinheiro(int conta, Dinheiro valor)
 {
     pthread_mutex_lock(&contas[conta].mutex);
