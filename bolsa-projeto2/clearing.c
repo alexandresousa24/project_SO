@@ -1,5 +1,6 @@
 #include "bolsa.h"
 #include <stdlib.h>
+#include <time.h>
 
 // Adiciona um recurso a lista da transacao evitando duplicados.
 // Se a lista ja estiver cheia e um erro de programacao (MAX_REC_TRANS): falha alto.
@@ -121,6 +122,12 @@ static int adquirir_todos(Transacao *t) {
             return 0;
         }
         registar_obtido(t, id_rec);
+#ifdef TESTE_ATRASO
+        /* So nos testes: da tempo a outra transacao de agarrar os seus recursos,
+         * para o deadlock cruzado aparecer sempre. Fora de qualquer mutex. */
+        struct timespec atraso = { .tv_sec = 0, .tv_nsec = 2 * 1000000L };
+        nanosleep(&atraso, NULL);
+#endif
     }
     return 1;
 }
