@@ -5,7 +5,7 @@
 #include "comum.h"
 #include "mercado.h"    // Ordem, ResultadoTransacao
 
-#define MAX_REC_TRANS   6       // troca em circulo entre 3 traders
+#define MAX_REC_TRANS   9       // troca em circulo entre 3 traders (ate 9 recursos)
 #define N_ORDENS_CICLO  3
 #define MAX_RECURSOS    (MAX_TRADERS * (1 + MAX_ACOES))
 
