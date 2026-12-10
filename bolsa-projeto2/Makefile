@@ -1,10 +1,7 @@
 # Makefile do TP2
 # make         compila ./bolsa
-# make tsan    compila ./bolsa_tsan com ThreadSanitizer (teste 14)
+# make tsan    compila ./bolsa_tsan com ThreadSanitizer
 # make clean   apaga o que foi compilado
-#
-# clearing.c e supervisor.c são da Pessoa B: até existirem, o "make"
-# compila os ficheiros da A mas falha na ligação final.
 
 CC      = gcc
 CFLAGS  = -std=c11 -Wall -Wextra -g -pthread -D_POSIX_C_SOURCE=200809L
@@ -28,6 +25,12 @@ tsan:
 	$(CC) $(CFLAGS) -fsanitize=thread -O1 -o bolsa_tsan $(SRCS)
 
 clean:
-	rm -f $(OBJS) bolsa bolsa_tsan
+	rm -f $(OBJS) bolsa bolsa_tsan teste_deadlock teste_deadlock.log
 
 .PHONY: all tsan clean
+
+# Teste 8 e 10: deadlock bilateral e ordem fixa (atraso de teste ativado so aqui)
+teste_deadlock: teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(HDRS)
+	$(CC) $(CFLAGS) -DTESTE_ATRASO -o $@ teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(LDFLAGS)
+
+.PHONY: teste_deadlock
