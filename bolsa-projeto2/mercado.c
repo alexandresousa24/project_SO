@@ -1,47 +1,27 @@
-/*
- * mercado.c — ações e livros de ordens (Pessoa A)
- *
- * Como funciona uma ordem:
- *   1. reserva-se o dinheiro ou as ações;
- *   2. procura-se no livro uma ordem do lado contrário com preço compatível;
- *   3. havendo, tira-se do livro e manda-se o par para a Clearing House;
- *   4. o que sobrar fica no livro, à espera, no máximo ESPERA_MAX_MS.
- *
- * A Ordem pertence à thread que a criou: essa thread só sai de
- * mercado_submeter quando mais ninguém está a usar a ordem.
- */
-#include <errno.h>    /* ETIMEDOUT */
-#include <stdio.h>    /* snprintf */
-#include <time.h>     /* clock_gettime */
-#include "bolsa.h"
+/* mercado.c — a Ordem pertence a quem a submete e só sai de mercado_submeter quando ninguém a usa. */
+#include <errno.h>
+#include <stdio.h>
+#include <time.h>
+#include "clearing.h"
+#include "contas.h"
+#include "log.h"
+#include "mercado.h"
 
-#define ESPERA_MAX_MS 500   /* tempo máximo de uma ordem no livro */
+#define ESPERA_MAX_MS 500
 
 
-/* ------------------------------------------------------------------
- * mercado_init: prepara as ações, com os livros de ordens vazios.
- * ------------------------------------------------------------------ */
 void mercado_init(int num_acoes)
 {
     for (int i = 0; i < num_acoes; i++) {
-        /* Nomes ACAO0, ACAO1, ... (snprintf nunca passa o tamanho). */
         snprintf(acoes[i].nome, sizeof(acoes[i].nome), "ACAO%d", i);
-
-        /* Preço inicial em cêntimos: 50,00, 60,00, 70,00, ... */
         acoes[i].preco_atual = 5000 + 1000 * i;
-
         acoes[i].compras = NULL;
         acoes[i].vendas = NULL;
-
         pthread_mutex_init(&acoes[i].mutex, NULL);
     }
 }
 
 
-/* ------------------------------------------------------------------
- * mercado_destruir: chamada no fim, depois dos join.
- * Os livros já estão vazios: cada trader retira a sua ordem antes de sair.
- * ------------------------------------------------------------------ */
 void mercado_destruir(void)
 {
     for (int i = 0; i < n_acoes; i++)
@@ -49,13 +29,8 @@ void mercado_destruir(void)
 }
 
 
-/* ------------------------------------------------------------------
- * mercado_preco: lê o preço atual de uma ação, de forma segura.
- * ------------------------------------------------------------------ */
 Dinheiro mercado_preco(int id_acao)
 {
-    /* Ler sem mutex enquanto outra thread escreve é uma race condition,
-     * por isso copia-se o preço com o mutex fechado. */
     pthread_mutex_lock(&acoes[id_acao].mutex);
     Dinheiro preco = acoes[id_acao].preco_atual;
     pthread_mutex_unlock(&acoes[id_acao].mutex);
@@ -64,16 +39,11 @@ Dinheiro mercado_preco(int id_acao)
 }
 
 
-/* ------------------------------------------------------------------
- * mercado_acordar_todos: usada em parar_simulacao().
- * Acorda os traders que estejam à espera de uma ordem pendente.
- * ------------------------------------------------------------------ */
 void mercado_acordar_todos(void)
 {
     for (int i = 0; i < n_acoes; i++) {
         pthread_mutex_lock(&acoes[i].mutex);
 
-        /* Percorre as duas listas: cada ordem tem a sua cond. */
         for (Ordem *o = acoes[i].compras; o != NULL; o = o->prox)
             pthread_cond_broadcast(&o->cond);
         for (Ordem *o = acoes[i].vendas; o != NULL; o = o->prox)
@@ -84,18 +54,14 @@ void mercado_acordar_todos(void)
 }
 
 
-/* ===================== Livro de ordens =====================
- * Todas estas funções são chamadas com o mutex da ação fechado.
- */
+/* As funções do livro são chamadas com o mutex da ação fechado. */
 
-/* Devolve a lista (compras ou vendas) onde a ordem fica. */
 static Ordem **lista_de(const Ordem *o)
 {
     Acao *a = &acoes[o->id_acao];
     return (o->tipo == ORDEM_COMPRA) ? &a->compras : &a->vendas;
 }
 
-/* Põe a ordem no fim da lista (as mais antigas ficam primeiro). */
 static void inserir(Ordem *o)
 {
     Ordem **p = lista_de(o);
@@ -106,7 +72,6 @@ static void inserir(Ordem *o)
     *p = o;
 }
 
-/* Tira a ordem do livro. Devolve 0 se ela não estava lá. */
 static int remover(Ordem *o)
 {
     for (Ordem **p = lista_de(o); *p != NULL; p = &(*p)->prox) {
@@ -119,7 +84,7 @@ static int remover(Ordem *o)
     return 0;
 }
 
-/* Diz se a ordem está no livro (se não está, alguém a está a negociar). */
+/* Se não está no livro, alguém a está a negociar. */
 static int esta_no_livro(const Ordem *o)
 {
     for (const Ordem *p = *lista_de(o); p != NULL; p = p->prox)
@@ -128,8 +93,6 @@ static int esta_no_livro(const Ordem *o)
     return 0;
 }
 
-/* Procura o melhor negócio: quem compra quer a venda mais barata,
- * quem vende quer a compra mais cara. */
 static Ordem *melhor_contraparte(const Ordem *o)
 {
     Acao *a = &acoes[o->id_acao];
@@ -149,10 +112,6 @@ static Ordem *melhor_contraparte(const Ordem *o)
 }
 
 
-/* ------------------------------------------------------------------
- * negociar: manda a minha ordem e a da contraparte à Clearing House.
- * Entra e sai com o mutex da ação fechado.
- * ------------------------------------------------------------------ */
 static void negociar(Ordem *minha, Ordem *outra)
 {
     Acao *a = &acoes[minha->id_acao];
@@ -162,7 +121,7 @@ static void negociar(Ordem *minha, Ordem *outra)
                                                        : venda->quantidade;
     char mensagem[160];
 
-    /* Fora do livro, mais nenhuma thread pode escolher esta ordem. */
+    /* Fora do livro, nenhuma outra thread a escolhe. */
     remover(outra);
 
     /* O mutex do livro tem de estar aberto dentro da Clearing House. */
@@ -198,7 +157,6 @@ static void negociar(Ordem *minha, Ordem *outra)
                    minha->id_trader, mensagem);
     }
 
-    /* A contraparte ou ficou completa ou volta para o livro. */
     if (outra->quantidade == 0)
         outra->estado = ESTADO_EXECUTADA;
     else
@@ -207,17 +165,13 @@ static void negociar(Ordem *minha, Ordem *outra)
 }
 
 
-/* ------------------------------------------------------------------
- * esperar_no_livro: deixa a ordem no livro até alguém a completar,
- * até o tempo acabar ou até a simulação terminar.
- * ------------------------------------------------------------------ */
 static void esperar_no_livro(Ordem *o)
 {
     Acao *a = &acoes[o->id_acao];
     struct timespec limite;
     int expirou = 0;
 
-    /* pthread_cond_timedwait recebe a hora limite, não a duração. */
+    /* timedwait recebe a hora limite, não a duração. */
     clock_gettime(CLOCK_REALTIME, &limite);
     limite.tv_nsec += ESPERA_MAX_MS * 1000000L;
     limite.tv_sec += limite.tv_nsec / 1000000000L;
@@ -227,7 +181,7 @@ static void esperar_no_livro(Ordem *o)
 
     while (o->estado == ESTADO_PENDENTE) {
         if (!esta_no_livro(o)) {
-            /* Está a ser negociada: não se pode cancelar agora. */
+            /* Está a ser negociada: não se pode cancelar. */
             pthread_cond_wait(&o->cond, &a->mutex);
         } else if (expirou || atomic_load(&a_terminar)) {
             remover(o);
@@ -242,10 +196,6 @@ static void esperar_no_livro(Ordem *o)
 }
 
 
-/* ------------------------------------------------------------------
- * mercado_submeter: trata uma ordem do princípio ao fim.
- * Devolve o estado final (executada, rejeitada ou abortada).
- * ------------------------------------------------------------------ */
 EstadoOrdem mercado_submeter(Ordem *ordem)
 {
     Acao *a = &acoes[ordem->id_acao];
@@ -263,7 +213,6 @@ EstadoOrdem mercado_submeter(Ordem *ordem)
     pthread_cond_init(&ordem->cond, NULL);
     pthread_mutex_lock(&a->mutex);
 
-    /* Pode precisar de várias contrapartes para completar a quantidade. */
     while (ordem->estado == ESTADO_PENDENTE && !atomic_load(&a_terminar)) {
         Ordem *outra = melhor_contraparte(ordem);
         if (outra == NULL)
@@ -281,11 +230,7 @@ EstadoOrdem mercado_submeter(Ordem *ordem)
 }
 
 
-/* ------------------------------------------------------------------
- * ordem_notificar: usada pela Clearing House para acordar o dono.
- * O estado final é marcado em negociar(), depois de a Clearing House
- * devolver, porque só aí se sabe se a ordem ficou completa.
- * ------------------------------------------------------------------ */
+/* O estado final é marcado em negociar(), não aqui. */
 void ordem_notificar(Ordem *ordem, ResultadoTransacao resultado)
 {
     (void)resultado;

@@ -1,13 +1,10 @@
-/*
- * main.c — arranque e fim da simulação (Pessoa A)
- */
-#include <limits.h>   /* INT_MAX */
+/* main.c — arranque e fim da simulação */
+#include <limits.h>
 #include <stdio.h>
-#include <stdlib.h>   /* strtol */
-#include <unistd.h>   /* getopt, sleep */
+#include <stdlib.h>
+#include <unistd.h>
 #include "bolsa.h"
 
-/* Estado global (declarado como extern em bolsa.h) */
 Conta     contas[MAX_TRADERS];
 Acao      acoes[MAX_ACOES];
 Recurso   recursos[MAX_RECURSOS];
@@ -17,8 +14,6 @@ Estatisticas estatisticas[MAX_TRADERS];
 
 atomic_int a_terminar = 0;
 
-/* Parâmetros da simulação, já com os valores por defeito,
- * para ./bolsa correr sem opções. */
 int n_traders       = 20;
 int n_acoes         = 3;
 int n_corretoras    = 2;
@@ -30,9 +25,6 @@ unsigned int semente = 42;
 static const char *ficheiro_log = "bolsa.log";
 
 
-/* ------------------------------------------------------------------
- * mostrar_uso: explica em stderr como se usa o programa.
- * ------------------------------------------------------------------ */
 static void mostrar_uso(const char *prog)
 {
     fprintf(stderr, "Uso: %s [opções]\n", prog);
@@ -48,17 +40,12 @@ static void mostrar_uso(const char *prog)
 }
 
 
-/* ------------------------------------------------------------------
- * ler_numero: converte texto num número entre min e max.
- * Devolve 0 se está tudo bem, -1 se o texto for inválido.
- * ------------------------------------------------------------------ */
+/* Ao contrário do atoi, o strtol deteta texto como "12abc". */
 static int ler_numero(const char *texto, int min, int max, int *destino)
 {
     char *fim;
     long valor = strtol(texto, &fim, 10);
 
-    /* fim aponta para o primeiro caracter que não é número:
-     * tem de ser o fim do texto (ao contrário do atoi, deteta "12abc"). */
     if (fim == texto || *fim != '\0' || valor < min || valor > max) {
         fprintf(stderr, "Valor inválido: %s\n", texto);
         return -1;
@@ -68,16 +55,11 @@ static int ler_numero(const char *texto, int min, int max, int *destino)
 }
 
 
-/* ------------------------------------------------------------------
- * ler_parametros: lê as opções da linha de comandos.
- * Devolve 0 se está tudo bem, -1 se houver erro.
- * ------------------------------------------------------------------ */
 static int ler_parametros(int argc, char *argv[])
 {
     int opcao;
     int valor;
 
-    /* Uma letra seguida de ':' espera um valor, que fica em optarg. */
     while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:fl:h")) != -1) {
         int erro = 0;
 
@@ -94,7 +76,7 @@ static int ler_parametros(int argc, char *argv[])
             break;
         case 'f': modo_ordem_fixa = 1; break;
         case 'l': ficheiro_log = optarg; break;
-        default:  return -1;   /* 'h' ou opção desconhecida */
+        default:  return -1;
         }
 
         if (erro)
@@ -104,9 +86,6 @@ static int ler_parametros(int argc, char *argv[])
 }
 
 
-/* ------------------------------------------------------------------
- * inicializar: prepara tudo antes de lançar threads.
- * ------------------------------------------------------------------ */
 static void inicializar(void)
 {
     char mensagem[128];
@@ -124,13 +103,10 @@ static void inicializar(void)
 }
 
 
-/* ------------------------------------------------------------------
- * lancar_threads: cria os traders e a supervisora.
- * ------------------------------------------------------------------ */
 static int lancar_threads(pthread_t traders[], int ids[], pthread_t *supervisora)
 {
     for (int i = 0; i < n_traders; i++) {
-        /* Cada thread recebe o endereço do SEU id (nunca &i, que muda). */
+        /* &ids[i] e nunca &i, que muda. */
         ids[i] = i;
         if (pthread_create(&traders[i], NULL, trader_thread, &ids[i]) != 0) {
             fprintf(stderr, "Erro ao criar o trader %d\n", i);
@@ -146,22 +122,14 @@ static int lancar_threads(pthread_t traders[], int ids[], pthread_t *supervisora
 }
 
 
-/* ------------------------------------------------------------------
- * parar_simulacao: avisa todas as threads para terminarem.
- * ------------------------------------------------------------------ */
 static void parar_simulacao(void)
 {
     atomic_store(&a_terminar, 1);
-
-    /* Acorda quem esteja à espera, para ninguém ficar a dormir. */
     mercado_acordar_todos();
     clearing_acordar_todos();
 }
 
 
-/* ------------------------------------------------------------------
- * esperar_threads: join de todas as threads.
- * ------------------------------------------------------------------ */
 static void esperar_threads(pthread_t traders[], pthread_t supervisora)
 {
     for (int i = 0; i < n_traders; i++)
@@ -171,9 +139,6 @@ static void esperar_threads(pthread_t traders[], pthread_t supervisora)
 }
 
 
-/* ------------------------------------------------------------------
- * limpar: destrói tudo pela ordem inversa da criação.
- * ------------------------------------------------------------------ */
 static void limpar(void)
 {
     clearing_destruir();
@@ -186,17 +151,13 @@ static void limpar(void)
 }
 
 
-/* ------------------------------------------------------------------
- * verificar_totais: o dinheiro e as ações só mudam de dono, por isso
- * os totais finais têm de ser iguais aos iniciais.
- * Devolve 1 se bate certo, 0 se não. Chamada depois dos join.
- * ------------------------------------------------------------------ */
+/* Dinheiro e ações só mudam de dono: os totais finais têm de ser os iniciais. */
 static int verificar_totais(void)
 {
     Dinheiro dinheiro = 0;
     int ok = 1;
 
-    /* No fim não há ordens, por isso não pode haver nada reservado. */
+    /* No fim não há ordens, logo nada reservado. */
     for (int i = 0; i < n_traders; i++) {
         dinheiro += contas[i].saldo_disp + contas[i].saldo_res;
         if (contas[i].saldo_res != 0)
@@ -221,9 +182,6 @@ static int verificar_totais(void)
 }
 
 
-/* ------------------------------------------------------------------
- * mostrar_estatisticas: resultado das ordens e conta de cada trader.
- * ------------------------------------------------------------------ */
 static void mostrar_estatisticas(void)
 {
     for (int i = 0; i < n_traders; i++) {
@@ -260,7 +218,6 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    /* A simulação corre enquanto o main dorme. */
     sleep((unsigned int)duracao_seg);
 
     parar_simulacao();

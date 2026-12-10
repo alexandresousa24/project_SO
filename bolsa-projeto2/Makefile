@@ -18,7 +18,10 @@ all: bolsa
 bolsa: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^
 
-%.o: %.c bolsa.h
+# se algum header mudar, recompila tudo
+HDRS = $(wildcard *.h)
+
+%.o: %.c $(HDRS)
 	$(CC) $(CFLAGS) -c $<
 
 tsan:
