@@ -1,4 +1,4 @@
-# Makefile do TP2
+# Makefile
 # make         compila ./bolsa
 # make tsan    compila ./bolsa_tsan com ThreadSanitizer
 # make clean   apaga o que foi compilado
