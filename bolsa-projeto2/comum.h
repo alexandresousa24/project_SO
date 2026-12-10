@@ -24,6 +24,7 @@ extern int duracao_seg;
 extern int periodo_sup_ms;
 extern int modo_ordem_fixa;
 extern int modo_cruzado;
+extern int modo_anel;
 extern unsigned int semente;
 
 #endif

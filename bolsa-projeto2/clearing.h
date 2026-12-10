@@ -36,6 +36,10 @@ typedef struct {
 #define REC_DINHEIRO(conta)         (conta)
 #define REC_ACOES(conta, acao)      (MAX_TRADERS + (conta) * MAX_ACOES + (acao))
 
+/* Pausa (ms) depois de cada recurso obtido. 0 em producao; o cenario cruzado (-x)
+ * liga-a em runtime para os dois traders ficarem mesmo a meio da aquisicao. */
+extern int clearing_atraso_ms;
+
 extern Recurso recursos[MAX_RECURSOS];
 extern Transacao transacoes[MAX_TRADERS];
 extern Grafo grafo_espera;

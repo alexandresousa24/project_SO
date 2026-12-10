@@ -152,6 +152,7 @@ void trader_cruzado_preparar(void)
         pthread_cond_init(&vendas[i].cond, NULL);
     }
     pthread_barrier_init(&barreira, NULL, 2);
+    clearing_atraso_ms = 100;   // sem isto os 2 traders raramente ficam presos um no outro
 }
 
 
@@ -162,6 +163,7 @@ void trader_cruzado_terminar(void)
         pthread_cond_destroy(&vendas[i].cond);
     }
     pthread_barrier_destroy(&barreira);
+    clearing_atraso_ms = 0;
 }
 
 
@@ -199,4 +201,43 @@ void *trader_cruzado_thread(void *arg)
             break;
     }
     return NULL;
+}
+
+
+/* Troca em círculo T0 -> T1 -> T2 -> T0 (-r): cada Ti entrega 5 ações da ação i ao T(i+1)
+ * e recebe 5 da ação (i+2)%3. Quem chama tem de reservar as ações que entrega (ordem de venda)
+ * e o dinheiro da perna que recebe: sem isso a Clearing House gasta reservas que não existem. */
+int trader_anel_testar(void)
+{
+    Ordem ordens[N_ORDENS_CICLO];
+    Ordem *lista[N_ORDENS_CICLO];
+    int ok = 1;
+
+    for (int i = 0; i < N_ORDENS_CICLO; i++) {
+        ordens[i] = (Ordem){ .id_trader = i, .id_acao = i, .tipo = ORDEM_VENDA,
+                             .preco = mercado_preco(i), .quantidade = 5 };
+        pthread_cond_init(&ordens[i].cond, NULL);
+        lista[i] = &ordens[i];
+    }
+    for (int i = 0; i < N_ORDENS_CICLO; i++) {
+        int dest = (i + 1) % N_ORDENS_CICLO;
+        ok = ok && contas_reservar(&ordens[i])
+                && contas_reservar_dinheiro(dest, ordens[i].preco * ordens[i].quantidade);
+    }
+
+    ResultadoTransacao res = ok ? clearing_executar_ciclo(lista, 0) : RES_REJEITADA;
+    if (res != RES_EXECUTADA) {
+        /* Devolve tudo, como faz o mercado quando a ordem falha. */
+        for (int i = 0; i < N_ORDENS_CICLO; i++) {
+            contas_libertar(&ordens[i]);
+            contas_devolver_dinheiro((i + 1) % N_ORDENS_CICLO,
+                                     ordens[i].preco * ordens[i].quantidade);
+        }
+    }
+
+    for (int i = 0; i < N_ORDENS_CICLO; i++)
+        pthread_cond_destroy(&ordens[i].cond);
+
+    printf("Troca em círculo: %s\n", res == RES_EXECUTADA ? "executada" : "NÃO executada");
+    return res == RES_EXECUTADA;
 }

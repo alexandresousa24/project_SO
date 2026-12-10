@@ -69,6 +69,23 @@ void contas_libertar(const Ordem *ordem)
 }
 
 
+/* Reserva dinheiro sem haver ordem de compra: a troca em círculo paga a perna que recebe. */
+int contas_reservar_dinheiro(int conta, Dinheiro valor)
+{
+    Conta *c = &contas[conta];
+    int ok = 0;
+
+    pthread_mutex_lock(&c->mutex);
+    if (c->saldo_disp >= valor) {
+        c->saldo_disp -= valor;
+        c->saldo_res += valor;
+        ok = 1;
+    }
+    pthread_mutex_unlock(&c->mutex);
+    return ok;
+}
+
+
 /* Cada trader só tem uma ordem de cada vez: quando ela termina, nada deve ficar reservado. */
 int contas_sem_reservas(int conta)
 {

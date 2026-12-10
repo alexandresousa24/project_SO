@@ -1,5 +1,6 @@
 #include "bolsa.h"
 #include <stdlib.h>
+#include <time.h>
 
 // Adiciona um recurso a lista da transacao evitando duplicados.
 // Se a lista ja estiver cheia e um erro de programacao (MAX_REC_TRANS): falha alto.
@@ -26,6 +27,15 @@ static void ordenar_recursos(Transacao *t) {
             j--;
         }
         t->rec_necessarios[j + 1] = chave;
+    }
+}
+
+int clearing_atraso_ms = 0;
+
+static void atraso_de_teste(void) {
+    if (clearing_atraso_ms > 0) {
+        struct timespec ts = { clearing_atraso_ms / 1000, (clearing_atraso_ms % 1000) * 1000000L };
+        nanosleep(&ts, NULL);
     }
 }
 
@@ -121,6 +131,7 @@ static int adquirir_todos(Transacao *t) {
             return 0;
         }
         registar_obtido(t, id_rec);
+        atraso_de_teste();
     }
     return 1;
 }

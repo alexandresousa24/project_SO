@@ -178,6 +178,7 @@ static void esperar_no_livro(Ordem *o)
     limite.tv_nsec %= 1000000000L;
 
     inserir(o);
+    log_evento(LOG_BLOQUEIO_TEMP, o->id_trader, "sem contraparte, ordem à espera no livro");
 
     while (o->estado == ESTADO_PENDENTE) {
         if (!esta_no_livro(o)) {

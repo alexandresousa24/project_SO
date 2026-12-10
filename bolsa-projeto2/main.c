@@ -26,6 +26,7 @@ int duracao_seg     = 10;
 int periodo_sup_ms  = 200;
 int modo_ordem_fixa = 0;
 int modo_cruzado    = 0;
+int modo_anel       = 0;
 unsigned int semente = 42;
 
 static const char *ficheiro_log = "bolsa.log";
@@ -42,6 +43,7 @@ static void mostrar_uso(const char *prog)
     fprintf(stderr, "  -p MS  período da supervisora\n");
     fprintf(stderr, "  -f     modo com ordem fixa\n");
     fprintf(stderr, "  -x     cenário da fase 3: 2 traders com ordens cruzadas (deadlock forçado)\n");
+    fprintf(stderr, "  -r     fase 3: troca em círculo entre 3 traders\n");
     fprintf(stderr, "  -l F   ficheiro de log\n");
     fprintf(stderr, "  -h     esta ajuda\n");
 }
@@ -67,7 +69,7 @@ static int ler_parametros(int argc, char *argv[])
     int opcao;
     int valor;
 
-    while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:fxl:h")) != -1) {
+    while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:fxrl:h")) != -1) {
         int erro = 0;
 
         switch (opcao) {
@@ -83,6 +85,7 @@ static int ler_parametros(int argc, char *argv[])
             break;
         case 'f': modo_ordem_fixa = 1; break;
         case 'x': modo_cruzado = 1; break;
+        case 'r': modo_anel = 1; break;
         case 'l': ficheiro_log = optarg; break;
         default:  return -1;
         }
@@ -270,6 +273,19 @@ int main(int argc, char *argv[])
         n_traders = 2;
         if (n_acoes < 2)
             n_acoes = 2;
+    }
+
+    if (modo_anel) {
+        n_traders = 3;
+        if (n_acoes < 3)
+            n_acoes = 3;
+        inicializar();
+
+        int ok = trader_anel_testar();
+        mostrar_estatisticas();
+        ok = verificar_totais() && ok;
+        limpar();
+        return ok ? 0 : 1;
     }
 
     inicializar();

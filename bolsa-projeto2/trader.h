@@ -20,4 +20,7 @@ void trader_cruzado_preparar(void);
 void *trader_cruzado_thread(void *arg);
 void trader_cruzado_terminar(void);
 
+// Troca em círculo entre 3 traders (-r): 1 se executou.
+int trader_anel_testar(void);
+
 #endif
