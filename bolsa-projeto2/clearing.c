@@ -123,11 +123,16 @@ static int adquirir_todos(Transacao *t) {
         }
         registar_obtido(t, id_rec);
 #ifdef TESTE_ATRASO
-        /* So nos testes: da tempo a outra transacao de agarrar os seus recursos,
-         * para o deadlock cruzado aparecer sempre. Fora de qualquer mutex. */
-        struct timespec atraso = { .tv_sec = 0, .tv_nsec = 2 * 1000000L };
-        nanosleep(&atraso, NULL);
+        int atrasar = 1;
+#else
+        int atrasar = modo_cruzado;     /* ligado pelo cenario -x */
 #endif
+        if (atrasar) {
+            /* So nos testes: da tempo a outra transacao de agarrar os seus recursos,
+             * para o deadlock cruzado aparecer sempre. Fora de qualquer mutex. */
+            struct timespec atraso = { .tv_sec = 0, .tv_nsec = 2 * 1000000L };
+            nanosleep(&atraso, NULL);
+        }
     }
     return 1;
 }

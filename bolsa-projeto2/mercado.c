@@ -140,12 +140,6 @@ static void negociar(Ordem *minha, Ordem *outra)
 
         if (minha->quantidade == 0)
             minha->estado = ESTADO_EXECUTADA;
-
-        snprintf(mensagem, sizeof(mensagem), "%s: %d a %lld.%02lld, T%d comprou a T%d",
-                 a->nome, qtd,
-                 (long long)(venda->preco / 100), (long long)(venda->preco % 100),
-                 compra->id_trader, venda->id_trader);
-        log_evento(LOG_TRANSACAO_OK, minha->id_trader, mensagem);
     } else {
         /* Só a minha ordem falha; a contraparte continua pendente. */
         contas_libertar(minha);
@@ -178,6 +172,7 @@ static void esperar_no_livro(Ordem *o)
     limite.tv_nsec %= 1000000000L;
 
     inserir(o);
+    log_evento(LOG_BLOQUEIO_TEMP, o->id_trader, "sem contraparte, ordem à espera no livro");
 
     while (o->estado == ESTADO_PENDENTE) {
         if (!esta_no_livro(o)) {
