@@ -1,4 +1,4 @@
-/* log.h — registo de auditoria (Alexandre). Mutex de nivel 5. */
+/* log.h: registo de auditoria (Alexandre). Mutex de nivel 5. */
 #ifndef LOG_H
 #define LOG_H
 

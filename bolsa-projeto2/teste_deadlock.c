@@ -1,4 +1,4 @@
-/* teste_deadlock.c — testes 8 (deadlock bilateral) e 10 (ordem fixa).
+/* teste_deadlock.c: testes 8 (deadlock bilateral) e 10 (ordem fixa).
  *
  * Compilar (nao entra no SRCS do Makefile; usa o atraso do clearing.c):
  *   make teste_deadlock && ./teste_deadlock

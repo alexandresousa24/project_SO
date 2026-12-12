@@ -1,4 +1,4 @@
-/* comum.h — limites, tipos e parâmetros que vários módulos usam. */
+/* comum.h: limites, tipos e parâmetros que vários módulos usam. */
 #ifndef COMUM_H
 #define COMUM_H
 

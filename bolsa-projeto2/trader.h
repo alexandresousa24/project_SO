@@ -1,4 +1,4 @@
-/* trader.h — threads dos investidores (Alexandre). */
+/* trader.h: threads dos investidores (Alexandre). */
 #ifndef TRADER_H
 #define TRADER_H
 

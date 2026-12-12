@@ -1,4 +1,4 @@
-/* mercado.c — a Ordem pertence a quem a submete e só sai de mercado_submeter quando ninguém a usa. */
+/* mercado.c: a Ordem pertence a quem a submete e só sai de mercado_submeter quando ninguém a usa. */
 #include <errno.h>
 #include <stdio.h>
 #include <time.h>
@@ -198,7 +198,7 @@ static void esperar_no_livro(Ordem *o)
     struct timespec limite;
     int expirou = 0;
 
-    /* timedwait recebe a hora limite, não a duração. */
+    /* timedwait espera uma hora absoluta. */
     clock_gettime(CLOCK_REALTIME, &limite);
     limite.tv_nsec += ESPERA_MAX_MS * 1000000L;
     limite.tv_sec += limite.tv_nsec / 1000000000L;
@@ -259,7 +259,7 @@ EstadoOrdem mercado_submeter(Ordem *ordem)
 }
 
 
-/* O estado final é marcado em negociar(), não aqui. */
+/* O estado final é marcado em negociar(). */
 void ordem_notificar(Ordem *ordem, ResultadoTransacao resultado)
 {
     (void)resultado;

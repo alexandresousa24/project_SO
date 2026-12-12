@@ -2,7 +2,7 @@
 #include "bolsa.h"
 #include <time.h>
 
-// Pausa a thread durante os milissegundos indicados sem gastar CPU
+// Pausa a thread durante os milissegundos indicados.
 static void dormir_ms(int ms) {
     struct timespec ts;
     ts.tv_sec = ms / 1000;
@@ -26,10 +26,9 @@ static int encontrar_ciclo(const int dono_de[MAX_RECURSOS],
         int passos = 0;
         int atual = inicio;
 
-        // Nao ha limite em "passos": o vetor visitado garante a terminacao,
-        // pois ao fim de num_traders nos distintos o proximo e forcosamente repetido.
-        // (Um limite passos < num_traders deixava de detetar ciclos que
-        // envolvem todos os traders, p.ex. o deadlock bilateral com 2 traders.)
+        // Sem limite de passos: o vetor visitado garante o fim, porque ao fim de
+        // num_traders nos distintos o proximo tem de se repetir.
+        // Com um limite menor que num_traders nao se detetavam ciclos com todos os traders (ex. bilateral com 2).
         while (atual >= 0 && atual < num_traders) {
             if (visitado[atual]) {
                 int k = 0;

@@ -45,7 +45,7 @@ static int adquirir_recurso(int id_trans, int id_rec) {
 
     pthread_mutex_lock(&r->mutex);
 
-    // Regista no grafo que esta transacao vai esperar por este recurso (Nivel 2 -> Nivel 3)
+    // Regista no grafo que esta transacao vai esperar por este recurso.
     pthread_mutex_lock(&grafo_espera.mutex);
     t->rec_espera = id_rec;
     grafo_espera.espera_de[id_trans] = id_rec;
@@ -60,7 +60,7 @@ static int adquirir_recurso(int id_trans, int id_rec) {
         pthread_cond_wait(&r->cond, &r->mutex);
     }
 
-    // Saiu da espera: atualiza o grafo (Nivel 2 -> Nivel 3)
+    // Saiu da espera: atualiza o grafo.
     pthread_mutex_lock(&grafo_espera.mutex);
     t->rec_espera = -1;
     grafo_espera.espera_de[id_trans] = -1;
@@ -199,7 +199,7 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     contas_liquidar_dinheiro(comprador, vendedor, valor_total);
     contas_liquidar_acoes(vendedor, comprador, id_acao, qtd);
 
-    // Liberta os recursos ANTES de chamar ordem_notificar (respeita ordem 2 -> 1)
+    // Liberta os recursos ANTES de chamar ordem_notificar (ver a ordem dos mutex em bolsa.h)
     libertar_obtidos(t);
 
     ordem_notificar(compra, RES_EXECUTADA);

@@ -1,4 +1,4 @@
-/* contas.c — nunca se fecham dois mutex de conta ao mesmo tempo, por isso não há deadlock entre contas. */
+/* contas.c: nunca se fecham dois mutex de conta ao mesmo tempo, por isso não há deadlock entre contas. */
 #include <stdio.h>
 #include "contas.h"
 
@@ -132,7 +132,7 @@ void contas_liquidar_dinheiro(int origem, int destino, Dinheiro valor)
 }
 
 
-/* Sai do reservado da origem e entra no disponível do destino. */
+/* Mesmo esquema do dinheiro, aplicado às ações. */
 void contas_liquidar_acoes(int origem, int destino, int id_acao, int quantidade)
 {
     pthread_mutex_lock(&contas[origem].mutex);

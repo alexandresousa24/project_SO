@@ -1,4 +1,4 @@
-/* mercado.h — acoes e livros de ordens (Alexandre). Mutex de nivel 1. */
+/* mercado.h: acoes e livros de ordens (Alexandre). Mutex de nivel 1. */
 #ifndef MERCADO_H
 #define MERCADO_H
 

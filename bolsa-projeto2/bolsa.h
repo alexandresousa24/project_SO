@@ -1,9 +1,9 @@
 // Ordem para fechar os mutex:
-// 1 - Livro de ordens (Alexandre) -> abrir antes de entrar na clearing house
+// 1 - Livro de ordens (Alexandre). Abrir antes de entrar na clearing house
 // 2 - Recurso (Vasco)
 // 3 - Grafo (Vasco)
 // 4 - Conta (Alexandre)
-// 5 - Log (Alexandre) -> e o ultimo, pode ser chamado com qualquer outro fechado
+// 5 - Log (Alexandre). E o ultimo: pode ser chamado com qualquer outro fechado
 //
 // Atencao:
 // - ordem_notificar() fecha o livro (1), por isso so chamar depois de libertar os recursos (2).

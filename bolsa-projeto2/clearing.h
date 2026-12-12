@@ -1,4 +1,4 @@
-/* clearing.h — Clearing House e supervisora (Vasco). Mutex de niveis 2 e 3. */
+/* clearing.h: Clearing House e supervisora (Vasco). Mutex de niveis 2 e 3. */
 #ifndef CLEARING_H
 #define CLEARING_H
 

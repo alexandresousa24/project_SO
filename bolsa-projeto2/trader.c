@@ -1,4 +1,4 @@
-/* trader.c — cada trader analisa o mercado, submete uma ordem e faz uma pausa. */
+/* trader.c: cada trader analisa o mercado, submete uma ordem e faz uma pausa. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -12,7 +12,7 @@
 #define ORDENS_POR_CARTEIRA 10  // de quantas em quantas ordens se regista a carteira
 
 
-/* rand_r e não rand: cada thread tem a sua semente. */
+/* rand_r: cada thread tem a sua semente. */
 static void analisar_mercado(unsigned int *minha_semente, int *acao,
                              TipoOrdem *tipo, Dinheiro *preco, int *qtd)
 {
@@ -134,7 +134,7 @@ void *trader_thread(void *arg)
 }
 
 
-/* ---- Fase 3: cenário de deadlock com ordens cruzadas ----
+/* Cenario de deadlock com ordens cruzadas (-x)
  *
  * T0 compra a ação 0 a T1 e, ao mesmo tempo, T1 compra a ação 1 a T0. Cada
  * iniciador pede primeiro o seu dinheiro e só depois o da contraparte:
@@ -160,7 +160,7 @@ static Ordem vendas[2];     // vendas[i]: T(i) vende a ação 1-i (a que o outro
 static Ordem ordem_de_cenario(int trader, TipoOrdem tipo, int acao)
 {
     Ordem o = { .id_trader = trader, .id_acao = acao, .tipo = tipo,
-                /* Compra e venda ao mesmo preço: nada a devolver ao comprador. */
+                /* Mesmo preço na compra e na venda: nada a devolver. */
                 .preco = mercado_preco(acao), .quantidade = 5 };
     pthread_cond_init(&o.cond, NULL);
     return o;
@@ -186,7 +186,7 @@ static void libertar_pendente(Ordem *o)
 }
 
 
-/* ---- Cenário -m: três traders, três trocas em círculo ----
+/* Cenario -m: tres traders, tres trocas em circulo
  *
  * Cada ciclo: T0 vende a ação 0 a T1, T1 a ação 1 a T2 e T2 a ação 2 a T0.
  * Cada trader inicia o seu próprio ciclo e pede primeiro os seus recursos:

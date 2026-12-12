@@ -1,4 +1,4 @@
-/* log.c — cada linha: AAAA-MM-DD HH:MM:SS.mmm | T<id> | EVENTO | mensagem */
+/* log.c: cada linha tem AAAA-MM-DD HH:MM:SS.mmm | T<id> | EVENTO | mensagem */
 #define _POSIX_C_SOURCE 200809L
 
 #include <pthread.h>
@@ -27,7 +27,7 @@ static void hora_atual(char *buf, size_t tamanho)
 
     clock_gettime(CLOCK_REALTIME, &agora);
 
-    /* localtime_r é segura com threads, localtime não. */
+    /* localtime_r: a versão segura com threads. */
     localtime_r(&agora.tv_sec, &local);
 
     strftime(data, sizeof(data), "%Y-%m-%d %H:%M:%S", &local);

@@ -1,4 +1,4 @@
-/* contas.h — contas dos investidores (Alexandre). Mutex de nivel 4. */
+/* contas.h: contas dos investidores (Alexandre). Mutex de nivel 4. */
 #ifndef CONTAS_H
 #define CONTAS_H
 

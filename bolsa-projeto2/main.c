@@ -1,4 +1,4 @@
-/* main.c — arranque e fim da simulação */
+/* main.c: arranque e fim da simulação */
 #include <limits.h>
 #include <signal.h>
 #include <stdio.h>
@@ -50,7 +50,7 @@ static void mostrar_uso(const char *prog)
 }
 
 
-/* Ao contrário do atoi, o strtol deteta texto como "12abc". */
+/* strtol deteta texto a seguir ao número, ex. "12abc". */
 static int ler_numero(const char *texto, int min, int max, int *destino)
 {
     char *fim;
@@ -163,7 +163,7 @@ static void esperar_threads(pthread_t traders[], pthread_t supervisora)
 }
 
 
-/* Rede de segurança do cenário cruzado: se o deadlock não for resolvido, falha em vez de bloquear. */
+/* Timeout do cenário cruzado: se o deadlock não for resolvido, falha em vez de bloquear. */
 static void alarme_cruzado(int sinal)
 {
     static const char texto[] = "Cenário forçado: TIMEOUT, o deadlock não foi resolvido\n";

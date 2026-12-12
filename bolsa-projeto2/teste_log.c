@@ -1,4 +1,4 @@
-/* teste_log.c — gcc -std=c11 -Wall -Wextra -pthread -D_POSIX_C_SOURCE=200809L teste_log.c log.c -o teste_log && ./teste_log */
+/* teste_log.c: gcc -std=c11 -Wall -Wextra -pthread -D_POSIX_C_SOURCE=200809L teste_log.c log.c -o teste_log && ./teste_log */
 /* Esperado: wc -l teste.log dá 4000 e grep -vE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}\.[0-9]{3} \|' teste.log não imprime nada */
 #include <pthread.h>
 #include <stdio.h>
