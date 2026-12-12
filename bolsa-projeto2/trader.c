@@ -1,4 +1,3 @@
-/* trader.c: cada trader analisa o mercado, submete uma ordem e faz uma pausa. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -12,24 +11,23 @@
 #define ORDENS_POR_CARTEIRA 10  // de quantas em quantas ordens se regista a carteira
 
 
-/* rand_r: cada thread tem a sua semente. */
 static void analisar_mercado(unsigned int *minha_semente, int *acao,
                              TipoOrdem *tipo, Dinheiro *preco, int *qtd)
 {
     *acao = rand_r(minha_semente) % n_acoes;
     *qtd  = 1 + rand_r(minha_semente) % 10;
 
-    mercado_oscilar(*acao, rand_r(minha_semente) % 11 - 5);    // até ±0,5%
+    mercado_oscilar(*acao, rand_r(minha_semente) % 11 - 5);    // oscilação até 0,5%
     Dinheiro atual = mercado_preco(*acao);
     Dinheiro media = mercado_media(*acao);
 
-    /* Regressão à média: acima da média vende, abaixo compra. Em 30% dos casos
-     * decide ao acaso, senão todos ficavam do mesmo lado e não havia negócios. */
+    // Compra abaixo da média e vende acima para puxar o preço ao equilíbrio
+    // Em 30% dos casos escolhe ao acaso para haver sempre contrapartes no livro
     *tipo = (rand_r(minha_semente) % 2 == 0) ? ORDEM_COMPRA : ORDEM_VENDA;
     if (atual != media && rand_r(minha_semente) % 10 < 7)
         *tipo = (atual > media) ? ORDEM_VENDA : ORDEM_COMPRA;
 
-    /* Entre 95% e 105% do preço atual. */
+    // Define um preço entre 95% e 105% do valor atual
     int percentagem = 95 + rand_r(minha_semente) % 11;
     *preco = atual * percentagem / 100;
     if (*preco < 1)
@@ -57,9 +55,7 @@ static void tratar_resultado(int id, EstadoOrdem estado)
 }
 
 
-/* Ordem abortada: regista se as reservas voltaram e decide se tenta de novo.
- * A pausa antes de repetir evita que a vítima volte a apanhar logo os recursos
- * que acabou de largar e recrie o mesmo deadlock. */
+// A pausa antes de repetir evita que a vítima volte a agarrar logo os mesmos recursos e recrie o deadlock
 static int decidir_repetir(int id, int tentativa, const char *reservas)
 {
     char mensagem[128];
@@ -101,8 +97,7 @@ void *trader_thread(void *arg)
                  (long long)(preco / 100), (long long)(preco % 100));
         log_evento(LOG_INFO, id, mensagem);
 
-        /* A ordem vive nesta thread: submeter só volta quando ela terminar.
-         * Se for abortada (vítima de deadlock), cria-se uma ordem nova igual. */
+        // A ordem fica nesta thread até terminar e é recriada se for abortada por deadlock
         for (int tentativa = 1; ; tentativa++) {
             Ordem ordem = {
                 .id_trader = id,
@@ -134,33 +129,19 @@ void *trader_thread(void *arg)
 }
 
 
-/* Cenario de deadlock com ordens cruzadas (-x)
- *
- * T0 compra a ação 0 a T1 e, ao mesmo tempo, T1 compra a ação 1 a T0. Cada
- * iniciador pede primeiro o seu dinheiro e só depois o da contraparte:
- *
- *   T0: DINHEIRO(T0) ... DINHEIRO(T1)
- *   T1: DINHEIRO(T1) ... DINHEIRO(T0)
- *
- * Cada um fica com o que o outro quer: deadlock. Com -f (ordem fixa) os
- * recursos são pedidos por índice e o cenário passa sem abortos.
- *
- * As ordens são construídas à mão e entregues à Clearing House, porque uma
- * thread só pode ter uma ordem no livro de cada vez. As reservas fazem-se antes
- * de criar as threads e a barreira faz os traders começarem juntos.
- *
- * Uma ordem com quantidade 0 já não tem nada reservado (executada ou libertada);
- * o resto é devolvido em trader_cenario_terminar(). */
+// Cenário de deadlock cruzado onde T0 compra a ação 0 a T1 e T1 compra a ação 1 a T0
+// Cada trader pede primeiro o seu dinheiro e depois o do outro, gerando espera mútua
+// As ordens são criadas à mão porque cada thread só pode ter uma ordem ativa no livro
 
 static pthread_barrier_t barreira;
-static Ordem compras[2];    // compras[i]: T(i) compra a ação i
-static Ordem vendas[2];     // vendas[i]: T(i) vende a ação 1-i (a que o outro compra)
+static Ordem compras[2];    // ordem de compra de cada trader para a sua ação
+static Ordem vendas[2];     // ordem de venda da ação que o outro trader quer comprar
 
 
 static Ordem ordem_de_cenario(int trader, TipoOrdem tipo, int acao)
 {
     Ordem o = { .id_trader = trader, .id_acao = acao, .tipo = tipo,
-                /* Mesmo preço na compra e na venda: nada a devolver. */
+                // Usa o mesmo preço na compra e na venda para não haver troco a devolver
                 .preco = mercado_preco(acao), .quantidade = 5 };
     pthread_cond_init(&o.cond, NULL);
     return o;
@@ -169,7 +150,7 @@ static Ordem ordem_de_cenario(int trader, TipoOrdem tipo, int acao)
 
 static void reservar_de_cenario(Ordem *o)
 {
-    /* Com as contas acabadas de criar há sempre saldo e ações. */
+    // As contas acabaram de ser criadas e têm sempre saldo e ações suficientes
     if (!contas_reservar(o)) {
         fprintf(stderr, "cenário: reserva falhou\n");
         exit(1);
@@ -186,13 +167,10 @@ static void libertar_pendente(Ordem *o)
 }
 
 
-/* Cenario -m: tres traders, tres trocas em circulo
- *
- * Cada ciclo: T0 vende a ação 0 a T1, T1 a ação 1 a T2 e T2 a ação 2 a T0.
- * Cada trader inicia o seu próprio ciclo e pede primeiro os seus recursos:
- * T0 espera por T1, T1 por T2 e T2 por T0 (espera circular a três). */
+// Cenário multilateral com três traders em espera circular
+// T0 vende a ação 0 a T1, T1 vende a ação 1 a T2 e T2 vende a ação 2 a T0
 
-static Ordem ciclo_vendas[N_ORDENS_CICLO][N_ORDENS_CICLO];     // [iniciador][perna]
+static Ordem ciclo_vendas[N_ORDENS_CICLO][N_ORDENS_CICLO];     // indexado por iniciador e perna do ciclo
 static Ordem ciclo_compras[N_ORDENS_CICLO][N_ORDENS_CICLO];
 
 
@@ -259,7 +237,7 @@ void *trader_cruzado_thread(void *arg)
             break;
         }
 
-        /* Abortada: o que o mercado faria em negociar(). */
+        // Devolve a reserva tal como o mercado faz quando uma ordem é abortada
         contas_libertar(minha_compra);
         estatisticas[id].abortadas++;
 
@@ -300,7 +278,7 @@ void *trader_multi_thread(void *arg)
         }
 
         estatisticas[id].abortadas++;
-        /* As reservas ficam para repetir; se desistir, são devolvidas no fim. */
+        // Mantém as reservas para a próxima tentativa e devolve apenas se desistir
         if (!decidir_repetir(id, tentativa, "mantidas"))
             break;
     }

@@ -1,17 +1,3 @@
-/* teste_deadlock.c: testes 8 (deadlock bilateral) e 10 (ordem fixa).
- *
- * Compilar (nao entra no SRCS do Makefile; usa o atraso do clearing.c):
- *   make teste_deadlock && ./teste_deadlock
- *
- * Cenario: T1 e T2 trocam a acao 0 entre si, MAS cada um como iniciador de uma
- * troca diferente (T1 compra a T2, e ao mesmo tempo T2 compra a T1). Os dois
- * pedem os recursos por ordens opostas, logo pode haver deadlock.
- *
- * Como o deadlock depende do escalonamento, repete-se muitas rodadas.
- * Fase 1 (ordem livre):  tem de haver pelo menos 1 deadlock resolvido.
- * Fase 2 (ordem fixa):   tem de haver 0 abortos.
- * Em todas as rodadas: dinheiro e acoes totais iguais aos iniciais.
- */
 #include <stdio.h>
 #include <stdlib.h>
 #include "bolsa.h"
@@ -20,7 +6,7 @@
 #define PRECO   100
 #define QTD     1
 
-/* Globais que o main.c define no programa normal. */
+// Variáveis globais que normalmente estão no main.c
 Conta        contas[MAX_TRADERS];
 Acao         acoes[MAX_ACOES];
 Recurso      recursos[MAX_RECURSOS];
@@ -31,7 +17,7 @@ Estatisticas estatisticas[MAX_TRADERS];
 atomic_int a_terminar = 0;
 int n_traders = 2, n_acoes = 1, n_corretoras = 1;
 int duracao_seg = 0, periodo_sup_ms = 20, modo_ordem_fixa = 0;
-int atraso_aquisicao_ms = 2;     /* força o deadlock cruzado */
+int atraso_aquisicao_ms = 2;     // força o deadlock cruzado
 unsigned int semente = 1;
 
 static pthread_barrier_t barreira;
@@ -61,7 +47,7 @@ static Ordem nova_ordem(int trader, TipoOrdem tipo)
 }
 
 
-/* Totais iguais aos iniciais e nada reservado. */
+// Verifica se os totais batem certo com os iniciais e se não sobrou nada reservado
 static int totais_ok(void)
 {
     Dinheiro dinheiro = 0;
@@ -77,13 +63,13 @@ static int totais_ok(void)
 }
 
 
-/* Devolve 1 se a rodada teve um aborto, 0 se nao, -1 se algo esta errado. */
+// Devolve 1 se houve aborto, 0 se correu sem deadlock ou -1 se algo falhou
 static int rodada(void)
 {
     Ordem c1 = nova_ordem(0, ORDEM_COMPRA), v1 = nova_ordem(0, ORDEM_VENDA);
-    Ordem c2 = nova_ordem(1, ORDEM_COMPRA),     v2 = nova_ordem(1, ORDEM_VENDA);
-    Tarefa a = { &c1, &v2, 0, RES_REJEITADA };   /* T0 compra a T1, T0 inicia */
-    Tarefa b = { &c2, &v1, 1, RES_REJEITADA };   /* T1 compra a T0, T1 inicia */
+    Ordem c2 = nova_ordem(1, ORDEM_COMPRA), v2 = nova_ordem(1, ORDEM_VENDA);
+    Tarefa a = { &c1, &v2, 0, RES_REJEITADA };   // o trader 0 compra ao 1 e inicia a transação
+    Tarefa b = { &c2, &v1, 1, RES_REJEITADA };   // o trader 1 compra ao 0 e inicia a transação
     pthread_t ta, tb;
 
     if (!contas_reservar(&c1) || !contas_reservar(&v1) ||
@@ -97,7 +83,7 @@ static int rodada(void)
     pthread_join(tb, NULL);
     pthread_barrier_destroy(&barreira);
 
-    /* A Clearing House nao mexe em reservas: quem nao executou devolve-as. */
+    // A clearing house não mexe nas reservas, por isso quem não executou devolve tudo
     if (a.res != RES_EXECUTADA) { contas_libertar(&c1); contas_libertar(&v2); }
     if (b.res != RES_EXECUTADA) { contas_libertar(&c2); contas_libertar(&v1); }
 

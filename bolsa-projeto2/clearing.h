@@ -1,38 +1,37 @@
-/* clearing.h: Clearing House e supervisora (Vasco). Mutex de niveis 2 e 3. */
 #ifndef CLEARING_H
 #define CLEARING_H
 
 #include "comum.h"
-#include "mercado.h"    // Ordem, ResultadoTransacao
+#include "mercado.h"
 
-#define MAX_REC_TRANS   9       // troca em circulo entre 3 traders (ate 9 recursos)
+#define MAX_REC_TRANS   9       // máximo de recursos numa troca em círculo
 #define N_ORDENS_CICLO  3
 #define MAX_RECURSOS    (MAX_TRADERS * (1 + MAX_ACOES))
 
 typedef struct {
-    int dono;               // id da transacao detentora, ou -1 se livre
-    pthread_mutex_t mutex;  // Nivel 2
+    int dono;               // id da transação dona ou -1 se estiver livre
+    pthread_mutex_t mutex;  // nível 2
     pthread_cond_t cond;
 } Recurso;
 
 typedef struct {
-    int id;                             // igual ao id_trader
+    int id;                             // mesmo id do trader
     int rec_necessarios[MAX_REC_TRANS];
     int num_necessarios;
-    int rec_obtidos[MAX_REC_TRANS];     // para fazer rollback se abortar
+    int rec_obtidos[MAX_REC_TRANS];     // recursos já agarrados para libertar se abortar
     int num_obtidos;
-    int rec_espera;                     // recurso em espera, ou -1
-    int abortada;                       // 1 se marcada vitima pela supervisora
-    int num_abortos;                    // contador para evitar starvation
+    int rec_espera;                     // recurso por que está à espera ou -1
+    int abortada;                       // fica a 1 se a supervisora mandou abortar
+    int num_abortos;                    // quantas vezes já foi abortada
 } Transacao;
 
 typedef struct {
-    int dono_de[MAX_RECURSOS];          // id_transacao ou -1
-    int espera_de[MAX_TRADERS];         // id_recurso ou -1
-    pthread_mutex_t mutex;              // Nivel 3
+    int dono_de[MAX_RECURSOS];          // id da transação dona ou -1
+    int espera_de[MAX_TRADERS];         // id do recurso esperado ou -1
+    pthread_mutex_t mutex;              // nível 3
 } Grafo;
 
-// Indices dos recursos
+// Índices dos recursos
 #define REC_DINHEIRO(conta)         (conta)
 #define REC_ACOES(conta, acao)      (MAX_TRADERS + (conta) * MAX_ACOES + (acao))
 

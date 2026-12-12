@@ -1,4 +1,3 @@
-/* log.c: cada linha tem AAAA-MM-DD HH:MM:SS.mmm | T<id> | EVENTO | mensagem */
 #define _POSIX_C_SOURCE 200809L
 
 #include <pthread.h>
@@ -27,7 +26,7 @@ static void hora_atual(char *buf, size_t tamanho)
 
     clock_gettime(CLOCK_REALTIME, &agora);
 
-    /* localtime_r: a versão segura com threads. */
+    // Usa localtime_r porque é seguro com várias threads
     localtime_r(&agora.tv_sec, &local);
 
     strftime(data, sizeof(data), "%Y-%m-%d %H:%M:%S", &local);
@@ -53,7 +52,7 @@ void log_evento(TipoLog tipo, int id_thread, const char *mensagem)
     if (ficheiro == NULL)
         return;
 
-    /* Fora do mutex, para a secção crítica ser curta. */
+    // Calcula a hora fora do mutex para manter a secção crítica curta
     hora_atual(hora, sizeof(hora));
 
     pthread_mutex_lock(&mutex_log);

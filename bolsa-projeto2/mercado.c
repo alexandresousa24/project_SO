@@ -1,4 +1,3 @@
-/* mercado.c: a Ordem pertence a quem a submete e só sai de mercado_submeter quando ninguém a usa. */
 #include <errno.h>
 #include <stdio.h>
 #include <time.h>
@@ -57,7 +56,7 @@ Dinheiro mercado_media(int id_acao)
 }
 
 
-/* Variação do preço por fatores de mercado, em milésimos (5 = +0,5%). */
+// Variação do preço em milésimos
 void mercado_oscilar(int id_acao, int permil)
 {
     Acao *a = &acoes[id_acao];
@@ -85,7 +84,7 @@ void mercado_acordar_todos(void)
 }
 
 
-/* As funções do livro são chamadas com o mutex da ação fechado. */
+// As funções abaixo assumem que o mutex da ação já está fechado
 
 static Ordem **lista_de(const Ordem *o)
 {
@@ -96,7 +95,7 @@ static Ordem **lista_de(const Ordem *o)
 static void inserir(Ordem *o)
 {
     Ordem **p = lista_de(o);
-    /* Por ordem de chegada: uma ordem parcialmente executada volta ao seu lugar. */
+    // Mantém a ordem de chegada caso uma ordem parcial volte ao livro
     while (*p != NULL && (*p)->chegada < o->chegada)
         p = &(*p)->prox;
 
@@ -116,7 +115,7 @@ static int remover(Ordem *o)
     return 0;
 }
 
-/* Se não está no livro, alguém a está a negociar. */
+// Se já saiu do livro está a ser negociada por outra thread
 static int esta_no_livro(const Ordem *o)
 {
     for (const Ordem *p = *lista_de(o); p != NULL; p = p->prox)
@@ -153,10 +152,10 @@ static void negociar(Ordem *minha, Ordem *outra)
                                                        : venda->quantidade;
     char mensagem[160];
 
-    /* Fora do livro, nenhuma outra thread a escolhe. */
+    // Tira do livro para nenhuma outra thread escolher esta ordem
     remover(outra);
 
-    /* O mutex do livro tem de estar aberto dentro da Clearing House. */
+    // Abre o mutex da ação antes de entrar na clearing house
     pthread_mutex_unlock(&a->mutex);
     ResultadoTransacao res = clearing_executar(compra, venda, minha->id_trader);
     pthread_mutex_lock(&a->mutex);
@@ -165,7 +164,7 @@ static void negociar(Ordem *minha, Ordem *outra)
         compra->quantidade -= qtd;
         venda->quantidade -= qtd;
 
-        /* O comprador reservou ao seu preço mas paga o da venda. */
+        // O comprador reservou ao seu preço mas paga ao preço da venda
         contas_devolver_dinheiro(compra->id_trader,
                                  (compra->preco - venda->preco) * qtd);
         a->preco_atual = venda->preco;
@@ -174,7 +173,7 @@ static void negociar(Ordem *minha, Ordem *outra)
         if (minha->quantidade == 0)
             minha->estado = ESTADO_EXECUTADA;
     } else {
-        /* Só a minha ordem falha; a contraparte continua pendente. */
+        // Só a minha ordem falha e a contraparte continua pendente
         contas_libertar(minha);
         minha->estado = (res == RES_ABORTADA) ? ESTADO_ABORTADA : ESTADO_REJEITADA;
 
@@ -198,7 +197,6 @@ static void esperar_no_livro(Ordem *o)
     struct timespec limite;
     int expirou = 0;
 
-    /* timedwait espera uma hora absoluta. */
     clock_gettime(CLOCK_REALTIME, &limite);
     limite.tv_nsec += ESPERA_MAX_MS * 1000000L;
     limite.tv_sec += limite.tv_nsec / 1000000000L;
@@ -209,7 +207,7 @@ static void esperar_no_livro(Ordem *o)
 
     while (o->estado == ESTADO_PENDENTE) {
         if (!esta_no_livro(o)) {
-            /* Está a ser negociada: não se pode cancelar. */
+            // Não cancela enquanto estiver a ser negociada
             pthread_cond_wait(&o->cond, &a->mutex);
         } else if (expirou || atomic_load(&a_terminar)) {
             remover(o);
@@ -259,7 +257,7 @@ EstadoOrdem mercado_submeter(Ordem *ordem)
 }
 
 
-/* O estado final é marcado em negociar(). */
+// O estado final já foi atualizado antes de notificar
 void ordem_notificar(Ordem *ordem, ResultadoTransacao resultado)
 {
     (void)resultado;
