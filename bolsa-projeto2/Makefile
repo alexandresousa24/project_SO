@@ -15,7 +15,7 @@ all: bolsa
 bolsa: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^
 
-# se algum header mudar, recompila tudo
+# Recompila tudo se algum header mudar
 HDRS = $(wildcard *.h)
 
 %.o: %.c $(HDRS)
@@ -29,13 +29,13 @@ clean:
 
 .PHONY: all tsan clean
 
-# Teste 8 e 10: deadlock bilateral e ordem fixa
+# Testes 8 e 10 para deadlock bilateral e ordem fixa
 teste_deadlock: teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(HDRS)
 	$(CC) $(CFLAGS) -o $@ teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(LDFLAGS)
 
 .PHONY: teste_deadlock
 
-# Corre os cenarios varias vezes e mostra uma tabela (make testes N=30)
+# Corre os cenários várias vezes e mostra uma tabela, por exemplo make testes N=30
 testes: bolsa teste_deadlock
 	./tests.sh $(N)
 

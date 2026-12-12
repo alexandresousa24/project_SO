@@ -2,7 +2,6 @@
 #include "bolsa.h"
 #include <time.h>
 
-// Pausa a thread durante os milissegundos indicados.
 static void dormir_ms(int ms) {
     struct timespec ts;
     ts.tv_sec = ms / 1000;
@@ -10,7 +9,6 @@ static void dormir_ms(int ms) {
     nanosleep(&ts, NULL);
 }
 
-// Segue a cadeia de esperas no grafo (grau de saida <= 1) para detetar ciclos
 static int encontrar_ciclo(const int dono_de[MAX_RECURSOS],
                            const int espera_de[MAX_TRADERS],
                            int num_traders,
@@ -26,9 +24,8 @@ static int encontrar_ciclo(const int dono_de[MAX_RECURSOS],
         int passos = 0;
         int atual = inicio;
 
-        // Sem limite de passos: o vetor visitado garante o fim, porque ao fim de
-        // num_traders nos distintos o proximo tem de se repetir.
-        // Com um limite menor que num_traders nao se detetavam ciclos com todos os traders (ex. bilateral com 2).
+        // O vetor visitado garante que a procura termina porque ao fim de num_traders nós o próximo repete-se
+        // Um limite menor impediria detetar ciclos que envolvam todos os traders
         while (atual >= 0 && atual < num_traders) {
             if (visitado[atual]) {
                 int k = 0;
@@ -55,8 +52,8 @@ static int encontrar_ciclo(const int dono_de[MAX_RECURSOS],
     return 0;
 }
 
-// Escolhe a vitima com menos abortos anteriores, para nao abortar sempre a mesma
-// (starvation); desempate: menos recursos obtidos
+// Escolhe o trader do ciclo com menos abortos anteriores para evitar starvation
+// Em caso de empate escolhe quem tem menos recursos obtidos
 static int escolher_vitima(const int ciclo[MAX_TRADERS],
                            int tam_ciclo,
                            const int obt[MAX_TRADERS],
@@ -73,8 +70,8 @@ static int escolher_vitima(const int ciclo[MAX_TRADERS],
     return vitima;
 }
 
-// Marca a vitima como abortada sob o mutex do recurso (Nivel 2) e acorda-a.
-// So regista o deadlock se a vitima ainda nao estava marcada, para nao repetir logs.
+// Marca a vítima como abortada sob o mutex do recurso e acorda a thread
+// Só regista o deadlock se ainda não estava marcada para não repetir logs
 static void abortar_vitima(int vitima, int rec, int tam_ciclo) {
     if (rec < 0 || rec >= MAX_RECURSOS) {
         return;
@@ -123,7 +120,7 @@ void *supervisor_thread(void *arg) {
             break;
         }
 
-        // Copia o estado do grafo (Nivel 3) e liberta antes de tocar em recursos (Nivel 2)
+        // Copia o estado do grafo e liberta o mutex antes de mexer nos recursos para respeitar a hierarquia
         pthread_mutex_lock(&grafo_espera.mutex);
         for (int i = 0; i < MAX_RECURSOS; i++) {
             dono_copia[i] = grafo_espera.dono_de[i];

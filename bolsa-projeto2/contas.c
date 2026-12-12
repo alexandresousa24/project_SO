@@ -1,4 +1,3 @@
-/* contas.c: nunca se fecham dois mutex de conta ao mesmo tempo, por isso não há deadlock entre contas. */
 #include <stdio.h>
 #include "contas.h"
 
@@ -52,7 +51,7 @@ int contas_reservar(const Ordem *ordem)
 }
 
 
-/* ordem->quantidade é o que ainda falta executar. */
+// A quantidade da ordem é o que ainda falta executar
 void contas_libertar(const Ordem *ordem)
 {
     if (ordem->tipo == ORDEM_COMPRA) {
@@ -70,7 +69,7 @@ void contas_libertar(const Ordem *ordem)
 }
 
 
-/* Cada trader só tem uma ordem de cada vez: quando ela termina, nada deve ficar reservado. */
+// Cada trader só tem uma ordem de cada vez, por isso quando termina não pode ficar nada reservado
 int contas_sem_reservas(int conta)
 {
     Conta *c = &contas[conta];
@@ -119,7 +118,7 @@ void contas_descrever(int conta, char *buf, size_t tamanho)
 }
 
 
-/* Sai do reservado da origem e entra no disponível do destino. */
+// Tira do reservado da origem e mete no disponível do destino
 void contas_liquidar_dinheiro(int origem, int destino, Dinheiro valor)
 {
     pthread_mutex_lock(&contas[origem].mutex);
@@ -132,7 +131,7 @@ void contas_liquidar_dinheiro(int origem, int destino, Dinheiro valor)
 }
 
 
-/* Mesmo esquema do dinheiro, aplicado às ações. */
+// Faz o mesmo que o dinheiro mas para as ações
 void contas_liquidar_acoes(int origem, int destino, int id_acao, int quantidade)
 {
     pthread_mutex_lock(&contas[origem].mutex);

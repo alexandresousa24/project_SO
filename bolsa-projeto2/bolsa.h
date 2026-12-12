@@ -1,14 +1,14 @@
 // Ordem para fechar os mutex:
-// 1 - Livro de ordens (Alexandre). Abrir antes de entrar na clearing house
-// 2 - Recurso (Vasco)
-// 3 - Grafo (Vasco)
-// 4 - Conta (Alexandre)
-// 5 - Log (Alexandre). E o ultimo: pode ser chamado com qualquer outro fechado
+// 1. Livro de ordens, abrir antes de entrar na clearing house
+// 2. Recurso
+// 3. Grafo
+// 4. Conta
+// 5. Log, é o último e pode ser chamado com qualquer outro fechado
 //
-// Atencao:
-// - ordem_notificar() fecha o livro (1), por isso so chamar depois de libertar os recursos (2).
-// - transacao.abortada e protegida pelo mutex do recurso onde a thread esta a espera.
-// - a_terminar e atomico, da para ler e escrever direto sem mutex.
+// Atenção:
+// Chamar ordem_notificar só depois de libertar os recursos, porque fecha o livro de ordens.
+// O campo transacao.abortada é protegido pelo mutex do recurso onde a thread está à espera.
+// A variável a_terminar é atómica, dá para ler e escrever diretamente sem mutex.
 
 #ifndef BOLSA_H
 #define BOLSA_H
@@ -19,11 +19,11 @@
 #include <stdatomic.h>
 #include <time.h>
 
-#include "comum.h"      // limites, Dinheiro, parametros globais
-#include "mercado.h"    // Acao, Ordem, estados, resultados
-#include "contas.h"     // Conta
-#include "clearing.h"   // Recurso, Transacao, Grafo, clearing_*, supervisor_thread
-#include "log.h"        // TipoLog, log_evento
-#include "trader.h"     // Estatisticas, trader_thread
+#include "comum.h"      // limites e parâmetros globais
+#include "mercado.h"    // ações, ordens e estados do mercado
+#include "contas.h"     // contas e saldos
+#include "clearing.h"   // clearing house, grafo e supervisora
+#include "log.h"        // registo de eventos
+#include "trader.h"     // estatísticas e thread dos traders
 
 #endif

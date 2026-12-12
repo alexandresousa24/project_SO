@@ -1,4 +1,3 @@
-/* main.c: arranque e fim da simulação */
 #include <limits.h>
 #include <signal.h>
 #include <stdio.h>
@@ -50,7 +49,6 @@ static void mostrar_uso(const char *prog)
 }
 
 
-/* strtol deteta texto a seguir ao número, ex. "12abc". */
 static int ler_numero(const char *texto, int min, int max, int *destino)
 {
     char *fim;
@@ -106,7 +104,7 @@ static int inicializar(void)
 {
     char mensagem[128];
 
-    /* O log é o primeiro, para os outros já poderem escrever. */
+    // Inicia o log primeiro para os outros módulos já poderem escrever
     if (log_init(ficheiro_log) != 0)
         return -1;
     contas_init(n_traders, n_acoes);
@@ -126,7 +124,7 @@ static int inicializar(void)
 static int lancar_threads(pthread_t traders[], int ids[], pthread_t *supervisora)
 {
     for (int i = 0; i < n_traders; i++) {
-        /* &ids[i] e nunca &i, que muda. */
+        // Passa o endereço no array para não partilhar a variável do ciclo
         ids[i] = i;
         void *(*corpo)(void *) = modo_cruzado ? trader_cruzado_thread
                                : modo_multi   ? trader_multi_thread
@@ -163,7 +161,7 @@ static void esperar_threads(pthread_t traders[], pthread_t supervisora)
 }
 
 
-/* Timeout do cenário cruzado: se o deadlock não for resolvido, falha em vez de bloquear. */
+// Aborta o processo se o deadlock não for resolvido a tempo
 static void alarme_cruzado(int sinal)
 {
     static const char texto[] = "Cenário forçado: TIMEOUT, o deadlock não foi resolvido\n";
@@ -175,7 +173,7 @@ static void alarme_cruzado(int sinal)
 }
 
 
-/* No cenário cruzado os traders terminam sozinhos; a supervisora só pára depois. */
+// Nos cenários forçados os traders acabam sozinhos e só depois se pára a supervisora
 static void executar_cenario_cruzado(pthread_t traders[], pthread_t supervisora)
 {
     signal(SIGALRM, alarme_cruzado);
@@ -196,19 +194,18 @@ static void limpar(void)
     mercado_destruir();
     contas_destruir();
 
-    /* O log fecha em último, para ainda poder escrever. */
+    // Fecha o log em último para registar o fim da simulação
     log_evento(LOG_INFO, ID_SUPERVISOR, "simulação terminada");
     log_fechar();
 }
 
 
-/* Dinheiro e ações só mudam de dono: os totais finais têm de ser os iniciais. */
+// Os totais finais de dinheiro e ações têm de bater certo com os iniciais
 static int verificar_totais(void)
 {
     Dinheiro dinheiro = 0;
     int ok = 1;
 
-    /* No fim não há ordens, logo nada reservado. */
     for (int i = 0; i < n_traders; i++) {
         dinheiro += contas[i].saldo_disp + contas[i].saldo_res;
         if (contas[i].saldo_res != 0)
@@ -233,7 +230,7 @@ static int verificar_totais(void)
 }
 
 
-/* Todos têm de acabar com a troca feita; sem -f tem de ter havido pelo menos um aborto. */
+// Todos têm de concluir a troca e sem ordem fixa tem de haver pelo menos um aborto
 static int verificar_cenario(void)
 {
     int abortos = 0;
@@ -309,7 +306,7 @@ int main(int argc, char *argv[])
         esperar_threads(traders, supervisora);
     }
 
-    /* Antes de verificar: devolve as reservas de quem desistiu. */
+    // Devolve as reservas de quem desistiu antes de verificar os totais
     if (modo_cruzado || modo_multi)
         trader_cenario_terminar();
 

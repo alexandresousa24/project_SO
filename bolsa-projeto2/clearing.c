@@ -2,8 +2,7 @@
 #include <stdlib.h>
 #include <time.h>
 
-// Adiciona um recurso a lista da transacao evitando duplicados.
-// Se a lista ja estiver cheia e um erro de programacao (MAX_REC_TRANS): falha alto.
+// Mete o recurso na lista sem repetir
 static void adicionar_recurso(Transacao *t, int id_rec) {
     for (int i = 0; i < t->num_necessarios; i++) {
         if (t->rec_necessarios[i] == id_rec) {
@@ -17,7 +16,7 @@ static void adicionar_recurso(Transacao *t, int id_rec) {
     t->rec_necessarios[t->num_necessarios++] = id_rec;
 }
 
-// Ordena os recursos por indice crescente (usado quando modo_ordem_fixa esta ativo)
+// Ordena por id crescente
 static void ordenar_recursos(Transacao *t) {
     for (int i = 1; i < t->num_necessarios; i++) {
         int chave = t->rec_necessarios[i];
@@ -30,22 +29,21 @@ static void ordenar_recursos(Transacao *t) {
     }
 }
 
-// Regista que a transacao ja detem um recurso. Escreve sob o mutex do grafo
-// para a supervisora poder ler num_obtidos/rec_obtidos sem data race.
+// Regista o recurso obtido
 static void registar_obtido(Transacao *t, int id_rec) {
     pthread_mutex_lock(&grafo_espera.mutex);
     t->rec_obtidos[t->num_obtidos++] = id_rec;
     pthread_mutex_unlock(&grafo_espera.mutex);
 }
 
-// Tenta adquirir um recurso logico; devolve 1 se conseguiu ou 0 se foi abortada/terminou
+// Tenta agarrar um recurso -> 1 se conseguiu, 0 se abortou
 static int adquirir_recurso(int id_trans, int id_rec) {
     Transacao *t = &transacoes[id_trans];
     Recurso *r = &recursos[id_rec];
 
     pthread_mutex_lock(&r->mutex);
 
-    // Regista no grafo que esta transacao vai esperar por este recurso.
+    // Marca no grafo que esta a espera
     pthread_mutex_lock(&grafo_espera.mutex);
     t->rec_espera = id_rec;
     grafo_espera.espera_de[id_trans] = id_rec;
@@ -60,13 +58,13 @@ static int adquirir_recurso(int id_trans, int id_rec) {
         pthread_cond_wait(&r->cond, &r->mutex);
     }
 
-    // Saiu da espera: atualiza o grafo.
+    // Saiu da espera, limpa o grafo
     pthread_mutex_lock(&grafo_espera.mutex);
     t->rec_espera = -1;
     grafo_espera.espera_de[id_trans] = -1;
 
     if (t->abortada || atomic_load(&a_terminar)) {
-        t->abortada = 0; // repoe a flag sob o mutex do recurso antes de sair
+        t->abortada = 0;                            // repoe a flag antes de sair
         pthread_mutex_unlock(&grafo_espera.mutex);
         pthread_mutex_unlock(&r->mutex);
         return 0;
@@ -80,7 +78,7 @@ static int adquirir_recurso(int id_trans, int id_rec) {
     return 1;
 }
 
-// Liberta um recurso logico e acorda quem estava a espera dele
+// Larga o recurso e acorda quem esta a espera
 static void libertar_recurso(int id_rec) {
     Recurso *r = &recursos[id_rec];
 
@@ -94,8 +92,7 @@ static void libertar_recurso(int id_rec) {
     pthread_mutex_unlock(&r->mutex);
 }
 
-// Liberta todos os recursos que a transacao ja tinha conseguido agarrar.
-// Le num_obtidos sem mutex: so o dono da transacao o escreve.
+// Larga tudo o que ja tinha agarrado
 static void libertar_obtidos(Transacao *t) {
     for (int i = t->num_obtidos - 1; i >= 0; i--) {
         libertar_recurso(t->rec_obtidos[i]);
@@ -105,7 +102,7 @@ static void libertar_obtidos(Transacao *t) {
     pthread_mutex_unlock(&grafo_espera.mutex);
 }
 
-// Adquire todos os recursos listados na transacao (tudo ou nada)
+// Tenta agarrar os recursos todos
 static int adquirir_todos(Transacao *t) {
     if (modo_ordem_fixa) {
         ordenar_recursos(t);
@@ -123,8 +120,7 @@ static int adquirir_todos(Transacao *t) {
         }
         registar_obtido(t, id_rec);
         if (atraso_aquisicao_ms > 0) {
-            /* So nos cenarios forcados: da tempo as outras transacoes de agarrarem os
-             * seus recursos, para o deadlock aparecer sempre. Fora de qualquer mutex. */
+            // Atraso nos testes para forçar deadlocks
             struct timespec atraso = { .tv_sec = 0, .tv_nsec = atraso_aquisicao_ms * 1000000L };
             nanosleep(&atraso, NULL);
         }
@@ -171,7 +167,7 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     Transacao *t = &transacoes[id_iniciador];
     t->num_necessarios = 0;
 
-    // O iniciador pede primeiro os seus recursos e depois os da contraparte
+    // Pede primeiro os meus recursos e depois os do outro
     if (id_iniciador == comprador) {
         adicionar_recurso(t, REC_DINHEIRO(comprador));
         adicionar_recurso(t, REC_ACOES(comprador, id_acao));
@@ -185,21 +181,19 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     }
 
     if (!adquirir_todos(t)) {
-        // O ROLLBACK e registado pela supervisora (supervisor.c).
-        // So notifica a ordem do iniciador (vitima); a contraparte fica pendente
+        // O log do rollback é feito na supervisora. Aqui só avisa o iniciador
         Ordem *ordem_inic = (comprador == id_iniciador) ? compra : venda;
         ordem_notificar(ordem_inic, RES_ABORTADA);
         return RES_ABORTADA;
     }
 
-    // Todos os recursos adquiridos: executa a liquidacao
     int qtd = (compra->quantidade < venda->quantidade) ? compra->quantidade : venda->quantidade;
     Dinheiro valor_total = venda->preco * qtd;
 
     contas_liquidar_dinheiro(comprador, vendedor, valor_total);
     contas_liquidar_acoes(vendedor, comprador, id_acao, qtd);
 
-    // Liberta os recursos ANTES de chamar ordem_notificar (ver a ordem dos mutex em bolsa.h)
+    // Larga os recursos antes de notificar
     libertar_obtidos(t);
 
     ordem_notificar(compra, RES_EXECUTADA);
@@ -213,8 +207,7 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     return RES_EXECUTADA;
 }
 
-// Cada perna i e uma troca: vendas[i] entrega acoes e compras[i] paga-as, e o comprador
-// da perna i e o vendedor da perna seguinte. As tres pernas executam juntas ou nenhuma.
+// Troca em circulo entre 3 traders
 ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
                                            Ordem *compras[N_ORDENS_CICLO],
                                            int id_iniciador) {
@@ -242,20 +235,19 @@ ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
     Transacao *t = &transacoes[id_iniciador];
     t->num_necessarios = 0;
 
-    // Dinheiro e acoes entregues, a comecar no iniciador e seguindo o ciclo.
-    // Por isso tres iniciadores diferentes podem ficar em espera circular.
+    // Pede recursos a comecar no iniciador para permitir ciclos
     for (int k = 0; k < N_ORDENS_CICLO; k++) {
         Ordem *v = vendas[(pos + k) % N_ORDENS_CICLO];
         adicionar_recurso(t, REC_DINHEIRO(v->id_trader));
         adicionar_recurso(t, REC_ACOES(v->id_trader, v->id_acao));
     }
-    // Acoes que cada comprador recebe (no total, no maximo MAX_REC_TRANS recursos)
+    // Ações que cada um vai receber
     for (int i = 0; i < N_ORDENS_CICLO; i++) {
         adicionar_recurso(t, REC_ACOES(compras[i]->id_trader, compras[i]->id_acao));
     }
 
     if (!adquirir_todos(t)) {
-        // O ROLLBACK e registado pela supervisora (supervisor.c).
+        // Rollback registado pela supervisora
         return RES_ABORTADA;
     }
 
@@ -266,7 +258,7 @@ ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
 
         contas_liquidar_dinheiro(dest, orig, vendas[i]->preco * qtd);
         contas_liquidar_acoes(orig, dest, vendas[i]->id_acao, qtd);
-        // O comprador reservou ao seu preco mas paga o da venda
+        // Devolve a diferenca se comprou mais barato do que reservou
         contas_devolver_dinheiro(dest, (compras[i]->preco - vendas[i]->preco) * qtd);
     }
 

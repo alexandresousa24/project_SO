@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Corre cada cenário N vezes e mostra uma tabela. Uso: ./tests.sh [N]
-# Contagens: somas das N execuções, tiradas do log de cada uma.
 cd "$(dirname "$0")" || exit 1
 N=${1:-10}
 log=$(mktemp) || exit 1
