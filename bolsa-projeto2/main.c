@@ -22,11 +22,12 @@ int n_traders       = 20;
 int n_acoes         = 3;
 int n_corretoras    = 2;
 int duracao_seg     = 10;
-int periodo_sup_ms  = 200;
+int periodo_sup_ms  = 20;
 int modo_ordem_fixa = 0;
 int modo_cruzado    = 0;
 int modo_multi      = 0;
 int atraso_aquisicao_ms = 0;
+int tempo_liquidacao_ms = 1;
 unsigned int semente = 42;
 
 static const char *ficheiro_log = "bolsa.log";
@@ -40,7 +41,8 @@ static void mostrar_uso(const char *prog)
     fprintf(stderr, "  -c N   número de corretoras (1 a %d)\n", MAX_CORRETORAS);
     fprintf(stderr, "  -d S   duração em segundos\n");
     fprintf(stderr, "  -s N   semente dos números aleatórios\n");
-    fprintf(stderr, "  -p MS  período da supervisora\n");
+    fprintf(stderr, "  -p MS  período da supervisora (por omissão 20)\n");
+    fprintf(stderr, "  -L MS  tempo de liquidação na Clearing House (0 a 1000, por omissão 1)\n");
     fprintf(stderr, "  -f     modo com ordem fixa\n");
     fprintf(stderr, "  -x     cenário da fase 3: 2 traders com ordens cruzadas (deadlock forçado)\n");
     fprintf(stderr, "  -m     transação multilateral: 3 traders em espera circular\n");
@@ -68,7 +70,7 @@ static int ler_parametros(int argc, char *argv[])
     int opcao;
     int valor;
 
-    while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:fxml:h")) != -1) {
+    while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:L:fxml:h")) != -1) {
         int erro = 0;
 
         switch (opcao) {
@@ -77,6 +79,7 @@ static int ler_parametros(int argc, char *argv[])
         case 'c': erro = ler_numero(optarg, 1, MAX_CORRETORAS, &n_corretoras); break;
         case 'd': erro = ler_numero(optarg, 1, INT_MAX, &duracao_seg); break;
         case 'p': erro = ler_numero(optarg, 1, INT_MAX, &periodo_sup_ms); break;
+        case 'L': erro = ler_numero(optarg, 0, 1000, &tempo_liquidacao_ms); break;
         case 's':
             erro = ler_numero(optarg, 0, INT_MAX, &valor);
             if (!erro)

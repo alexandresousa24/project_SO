@@ -4,9 +4,9 @@
 #include "comum.h"
 #include "mercado.h"
 
-#define MAX_REC_TRANS   9       // máximo de recursos numa troca em círculo
+#define MAX_REC_TRANS   9       // máximo numa troca em círculo; a bilateral usa 6
 #define N_ORDENS_CICLO  3
-#define MAX_RECURSOS    (MAX_TRADERS * (1 + MAX_ACOES))
+#define MAX_RECURSOS    (MAX_TRADERS * (1 + MAX_ACOES) + MAX_CORRETORAS)
 
 typedef struct {
     int dono;               // id da transação dona ou -1 se estiver livre
@@ -34,6 +34,7 @@ typedef struct {
 // Índices dos recursos
 #define REC_DINHEIRO(conta)         (conta)
 #define REC_ACOES(conta, acao)      (MAX_TRADERS + (conta) * MAX_ACOES + (acao))
+#define REC_CORRETORA(c)            (MAX_TRADERS * (1 + MAX_ACOES) + (c))
 
 extern Recurso recursos[MAX_RECURSOS];
 extern Transacao transacoes[MAX_TRADERS];

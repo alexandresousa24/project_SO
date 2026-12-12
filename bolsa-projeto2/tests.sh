@@ -9,7 +9,8 @@ falhas=0
 
 printf '%-26s %8s %8s %8s %9s %9s\n' "cenario (opcoes)" passou trocas esperas deadlocks rollbacks
 
-for opcoes in "-x" "-x -f" "-m" "-m -f" "-d 2" "-d 2 -f" "-d 2 -t 100 -c 1 -a 1"; do
+for opcoes in "-x" "-x -f" "-m" "-m -f" "-d 2" "-d 2 -f" "-d 2 -t 100 -c 1 -a 1" \
+              "-t 100 -a 4 -c 4 -d 5" "-t 100 -a 4 -c 4 -d 5 -f"; do
     ok=0 trocas=0 esperas=0 deadlocks=0 rollbacks=0
     for _ in $(seq "$N"); do
         # shellcheck disable=SC2086

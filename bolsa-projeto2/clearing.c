@@ -2,6 +2,11 @@
 #include <stdlib.h>
 #include <time.h>
 
+static void dormir_ms(int ms) {
+    struct timespec ts = { .tv_sec = ms / 1000, .tv_nsec = (ms % 1000) * 1000000L };
+    nanosleep(&ts, NULL);
+}
+
 // Mete o recurso na lista sem repetir
 static void adicionar_recurso(Transacao *t, int id_rec) {
     for (int i = 0; i < t->num_necessarios; i++) {
@@ -121,8 +126,7 @@ static int adquirir_todos(Transacao *t) {
         registar_obtido(t, id_rec);
         if (atraso_aquisicao_ms > 0) {
             // Atraso nos testes para forçar deadlocks
-            struct timespec atraso = { .tv_sec = 0, .tv_nsec = atraso_aquisicao_ms * 1000000L };
-            nanosleep(&atraso, NULL);
+            dormir_ms(atraso_aquisicao_ms);
         }
     }
     return 1;
@@ -163,21 +167,31 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     int comprador = compra->id_trader;
     int vendedor = venda->id_trader;
     int id_acao = compra->id_acao;
+    // Escrito em contas_init antes de as threads arrancarem e depois só lido, por isso dispensa mutex
+    int corr_comprador = contas[comprador].id_corretora;
+    int corr_vendedor = contas[vendedor].id_corretora;
 
     Transacao *t = &transacoes[id_iniciador];
     t->num_necessarios = 0;
 
-    // Pede primeiro os meus recursos e depois os do outro
+    // Pede primeiro os meus recursos e a minha corretora, depois os do outro e a corretora dele
+    // A corretora vem depois dos recursos do trader: se fosse a primeira, com uma só corretora a
+    // segunda transação ficava à espera sem nada obtido e não haveria posse e espera
+    // Se os dois forem clientes da mesma corretora, adicionar_recurso só a mete uma vez
     if (id_iniciador == comprador) {
         adicionar_recurso(t, REC_DINHEIRO(comprador));
         adicionar_recurso(t, REC_ACOES(comprador, id_acao));
+        adicionar_recurso(t, REC_CORRETORA(corr_comprador));
         adicionar_recurso(t, REC_ACOES(vendedor, id_acao));
         adicionar_recurso(t, REC_DINHEIRO(vendedor));
+        adicionar_recurso(t, REC_CORRETORA(corr_vendedor));
     } else {
         adicionar_recurso(t, REC_ACOES(vendedor, id_acao));
         adicionar_recurso(t, REC_DINHEIRO(vendedor));
+        adicionar_recurso(t, REC_CORRETORA(corr_vendedor));
         adicionar_recurso(t, REC_DINHEIRO(comprador));
         adicionar_recurso(t, REC_ACOES(comprador, id_acao));
+        adicionar_recurso(t, REC_CORRETORA(corr_comprador));
     }
 
     if (!adquirir_todos(t)) {
@@ -185,6 +199,12 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
         Ordem *ordem_inic = (comprador == id_iniciador) ? compra : venda;
         ordem_notificar(ordem_inic, RES_ABORTADA);
         return RES_ABORTADA;
+    }
+
+    // Simula a comunicação com as corretoras durante a liquidação
+    // Os recursos lógicos ficam obtidos, mas sem nenhum pthread_mutex fechado
+    if (tempo_liquidacao_ms > 0) {
+        dormir_ms(tempo_liquidacao_ms);
     }
 
     int qtd = (compra->quantidade < venda->quantidade) ? compra->quantidade : venda->quantidade;
@@ -235,6 +255,7 @@ ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
     Transacao *t = &transacoes[id_iniciador];
     t->num_necessarios = 0;
 
+    // Não passa pelas corretoras: com elas seriam 12 recursos e MAX_REC_TRANS é 9
     // Pede recursos a começar no iniciador para permitir ciclos
     for (int k = 0; k < N_ORDENS_CICLO; k++) {
         Ordem *v = vendas[(pos + k) % N_ORDENS_CICLO];

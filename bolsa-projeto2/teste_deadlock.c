@@ -18,6 +18,7 @@ atomic_int a_terminar = 0;
 int n_traders = 2, n_acoes = 1, n_corretoras = 1;
 int duracao_seg = 0, periodo_sup_ms = 20, modo_ordem_fixa = 0;
 int atraso_aquisicao_ms = 2;     // força o deadlock cruzado
+int tempo_liquidacao_ms = 0;
 unsigned int semente = 1;
 
 static pthread_barrier_t barreira;

@@ -25,6 +25,7 @@ extern int modo_ordem_fixa;
 extern int modo_cruzado;
 extern int modo_multi;
 extern int atraso_aquisicao_ms;     // positivo só nos cenários de deadlock forçado
+extern int tempo_liquidacao_ms;     // pausa com os recursos obtidos, simula a comunicação com as corretoras
 extern unsigned int semente;
 
 #endif
