@@ -24,6 +24,8 @@ extern int duracao_seg;
 extern int periodo_sup_ms;
 extern int modo_ordem_fixa;
 extern int modo_cruzado;
+extern int modo_multi;
+extern int atraso_aquisicao_ms;     // > 0 so nos cenarios de deadlock forcado
 extern unsigned int semente;
 
 #endif

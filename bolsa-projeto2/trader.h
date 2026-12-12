@@ -15,9 +15,10 @@ extern Estatisticas estatisticas[MAX_TRADERS];
 
 void *trader_thread(void *arg);
 
-// Cenário da fase 3: dois traders com ordens cruzadas (ver trader.c).
-void trader_cruzado_preparar(void);
+// Cenários de deadlock forçado: -x (cruzado, 2 traders) e -m (multilateral, 3).
+void trader_cenario_preparar(void);
 void *trader_cruzado_thread(void *arg);
-void trader_cruzado_terminar(void);
+void *trader_multi_thread(void *arg);
+void trader_cenario_terminar(void);     // devolve o que ficou reservado
 
 #endif

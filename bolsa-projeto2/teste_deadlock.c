@@ -1,6 +1,6 @@
 /* teste_deadlock.c — testes 8 (deadlock bilateral) e 10 (ordem fixa).
  *
- * Compilar (nao entra no SRCS do Makefile; usa o atraso de teste do clearing.c):
+ * Compilar (nao entra no SRCS do Makefile; usa o atraso do clearing.c):
  *   make teste_deadlock && ./teste_deadlock
  *
  * Cenario: T1 e T2 trocam a acao 0 entre si, MAS cada um como iniciador de uma
@@ -31,6 +31,7 @@ Estatisticas estatisticas[MAX_TRADERS];
 atomic_int a_terminar = 0;
 int n_traders = 2, n_acoes = 1, n_corretoras = 1;
 int duracao_seg = 0, periodo_sup_ms = 20, modo_ordem_fixa = 0;
+int atraso_aquisicao_ms = 2;     /* força o deadlock cruzado */
 unsigned int semente = 1;
 
 static pthread_barrier_t barreira;
@@ -140,7 +141,7 @@ int main(void)
     ok &= fase("Teste 10 (ordem fixa) ", 1, &abortos_fixa);
 
     if (abortos_livre == 0) {
-        printf("Teste 8: nenhum deadlock apareceu, compilem com -DTESTE_ATRASO\n");
+        printf("Teste 8: nenhum deadlock apareceu\n");
         ok = 0;
     }
     if (abortos_fixa != 0) {

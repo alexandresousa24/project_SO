@@ -15,7 +15,7 @@ typedef enum {
 
 extern const char *const log_nomes[];
 
-void log_init(const char *caminho);
+int log_init(const char *caminho);      // 0 = ok, -1 = nao abriu o ficheiro
 void log_evento(TipoLog tipo, int id_thread, const char *mensagem);
 void log_fechar(void);
 

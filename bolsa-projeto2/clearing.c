@@ -122,15 +122,10 @@ static int adquirir_todos(Transacao *t) {
             return 0;
         }
         registar_obtido(t, id_rec);
-#ifdef TESTE_ATRASO
-        int atrasar = 1;
-#else
-        int atrasar = modo_cruzado;     /* ligado pelo cenario -x */
-#endif
-        if (atrasar) {
-            /* So nos testes: da tempo a outra transacao de agarrar os seus recursos,
-             * para o deadlock cruzado aparecer sempre. Fora de qualquer mutex. */
-            struct timespec atraso = { .tv_sec = 0, .tv_nsec = 2 * 1000000L };
+        if (atraso_aquisicao_ms > 0) {
+            /* So nos cenarios forcados: da tempo as outras transacoes de agarrarem os
+             * seus recursos, para o deadlock aparecer sempre. Fora de qualquer mutex. */
+            struct timespec atraso = { .tv_sec = 0, .tv_nsec = atraso_aquisicao_ms * 1000000L };
             nanosleep(&atraso, NULL);
         }
     }
@@ -218,60 +213,73 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     return RES_EXECUTADA;
 }
 
-ResultadoTransacao clearing_executar_ciclo(Ordem *ordens[N_ORDENS_CICLO], int id_iniciador) {
+// Cada perna i e uma troca: vendas[i] entrega acoes e compras[i] paga-as, e o comprador
+// da perna i e o vendedor da perna seguinte. As tres pernas executam juntas ou nenhuma.
+ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
+                                           Ordem *compras[N_ORDENS_CICLO],
+                                           int id_iniciador) {
+    int pos = -1;
+
+    for (int i = 0; i < N_ORDENS_CICLO; i++) {
+        int prox = (i + 1) % N_ORDENS_CICLO;
+
+        if (vendas[i]->tipo != ORDEM_VENDA || compras[i]->tipo != ORDEM_COMPRA ||
+            vendas[i]->id_acao != compras[i]->id_acao ||
+            vendas[i]->quantidade != compras[i]->quantidade ||
+            compras[i]->preco < vendas[i]->preco ||
+            compras[i]->id_trader != vendas[prox]->id_trader) {
+            log_evento(LOG_ORDEM_REJEITADA, id_iniciador, "ciclo multilateral inconsistente");
+            return RES_REJEITADA;
+        }
+        if (vendas[i]->id_trader == id_iniciador) {
+            pos = i;
+        }
+    }
+    if (pos < 0) {
+        return RES_REJEITADA;
+    }
+
     Transacao *t = &transacoes[id_iniciador];
     t->num_necessarios = 0;
 
-    // Adiciona primeiro os recursos do iniciador
-    for (int i = 0; i < N_ORDENS_CICLO; i++) {
-        if (ordens[i]->id_trader == id_iniciador) {
-            adicionar_recurso(t, REC_DINHEIRO(ordens[i]->id_trader));
-            adicionar_recurso(t, REC_ACOES(ordens[i]->id_trader, ordens[i]->id_acao));
-        }
+    // Dinheiro e acoes entregues, a comecar no iniciador e seguindo o ciclo.
+    // Por isso tres iniciadores diferentes podem ficar em espera circular.
+    for (int k = 0; k < N_ORDENS_CICLO; k++) {
+        Ordem *v = vendas[(pos + k) % N_ORDENS_CICLO];
+        adicionar_recurso(t, REC_DINHEIRO(v->id_trader));
+        adicionar_recurso(t, REC_ACOES(v->id_trader, v->id_acao));
     }
-    // Adiciona os recursos dos restantes participantes do ciclo
+    // Acoes que cada comprador recebe (no total, no maximo MAX_REC_TRANS recursos)
     for (int i = 0; i < N_ORDENS_CICLO; i++) {
-        if (ordens[i]->id_trader != id_iniciador) {
-            adicionar_recurso(t, REC_DINHEIRO(ordens[i]->id_trader));
-            adicionar_recurso(t, REC_ACOES(ordens[i]->id_trader, ordens[i]->id_acao));
-        }
-    }
-    // Acoes que cada participante RECEBE (conta do destino, acao da perna i).
-    // Maximo de 9 recursos: exige MAX_REC_TRANS >= 9 no bolsa.h.
-    for (int i = 0; i < N_ORDENS_CICLO; i++) {
-        int prox = (i + 1) % N_ORDENS_CICLO;
-        adicionar_recurso(t, REC_ACOES(ordens[prox]->id_trader, ordens[i]->id_acao));
+        adicionar_recurso(t, REC_ACOES(compras[i]->id_trader, compras[i]->id_acao));
     }
 
     if (!adquirir_todos(t)) {
         // O ROLLBACK e registado pela supervisora (supervisor.c).
-        for (int i = 0; i < N_ORDENS_CICLO; i++) {
-            if (ordens[i]->id_trader == id_iniciador) {
-                ordem_notificar(ordens[i], RES_ABORTADA);
-                break;
-            }
-        }
         return RES_ABORTADA;
     }
 
-    // Cada participante i entrega acoes ao participante (i + 1) % 3
     for (int i = 0; i < N_ORDENS_CICLO; i++) {
-        int prox = (i + 1) % N_ORDENS_CICLO;
-        int orig = ordens[i]->id_trader;
-        int dest = ordens[prox]->id_trader;
-        int qtd = ordens[i]->quantidade;
-        Dinheiro valor = ordens[i]->preco * qtd;
+        int orig = vendas[i]->id_trader;
+        int dest = compras[i]->id_trader;
+        int qtd = vendas[i]->quantidade;
 
-        contas_liquidar_acoes(orig, dest, ordens[i]->id_acao, qtd);
-        contas_liquidar_dinheiro(dest, orig, valor);
+        contas_liquidar_dinheiro(dest, orig, vendas[i]->preco * qtd);
+        contas_liquidar_acoes(orig, dest, vendas[i]->id_acao, qtd);
+        // O comprador reservou ao seu preco mas paga o da venda
+        contas_devolver_dinheiro(dest, (compras[i]->preco - vendas[i]->preco) * qtd);
     }
 
     libertar_obtidos(t);
 
     for (int i = 0; i < N_ORDENS_CICLO; i++) {
-        ordem_notificar(ordens[i], RES_EXECUTADA);
+        ordem_notificar(vendas[i], RES_EXECUTADA);
+        ordem_notificar(compras[i], RES_EXECUTADA);
     }
-    log_evento(LOG_TRANSACAO_OK, id_iniciador, "Transacao multilateral concluida");
+    char msg[128];
+    snprintf(msg, sizeof(msg), "Transacao multilateral concluida: T%d, T%d e T%d",
+             vendas[0]->id_trader, vendas[1]->id_trader, vendas[2]->id_trader);
+    log_evento(LOG_TRANSACAO_OK, id_iniciador, msg);
 
     return RES_EXECUTADA;
 }

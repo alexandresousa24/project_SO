@@ -29,8 +29,14 @@ clean:
 
 .PHONY: all tsan clean
 
-# Teste 8 e 10: deadlock bilateral e ordem fixa (atraso de teste ativado so aqui)
+# Teste 8 e 10: deadlock bilateral e ordem fixa
 teste_deadlock: teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(HDRS)
-	$(CC) $(CFLAGS) -DTESTE_ATRASO -o $@ teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ teste_deadlock.c log.c contas.c mercado.c clearing.c supervisor.c $(LDFLAGS)
 
 .PHONY: teste_deadlock
+
+# Corre os cenarios varias vezes e mostra uma tabela (make testes N=30)
+testes: bolsa teste_deadlock
+	./tests.sh $(N)
+
+.PHONY: testes

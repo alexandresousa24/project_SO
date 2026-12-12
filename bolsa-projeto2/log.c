@@ -35,11 +35,14 @@ static void hora_atual(char *buf, size_t tamanho)
 }
 
 
-void log_init(const char *caminho)
+int log_init(const char *caminho)
 {
     ficheiro = fopen(caminho, "w");
-    if (ficheiro == NULL)
+    if (ficheiro == NULL) {
         perror("log_init");
+        return -1;
+    }
+    return 0;
 }
 
 

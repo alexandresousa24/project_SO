@@ -56,7 +56,8 @@ static int encontrar_ciclo(const int dono_de[MAX_RECURSOS],
     return 0;
 }
 
-// Escolhe a vitima com menos recursos obtidos (desempate: menos abortos anteriores)
+// Escolhe a vitima com menos abortos anteriores, para nao abortar sempre a mesma
+// (starvation); desempate: menos recursos obtidos
 static int escolher_vitima(const int ciclo[MAX_TRADERS],
                            int tam_ciclo,
                            const int obt[MAX_TRADERS],
@@ -65,38 +66,43 @@ static int escolher_vitima(const int ciclo[MAX_TRADERS],
 
     for (int i = 1; i < tam_ciclo; i++) {
         int cand = ciclo[i];
-        if (obt[cand] < obt[vitima] ||
-           (obt[cand] == obt[vitima] && abortos[cand] < abortos[vitima])) {
+        if (abortos[cand] < abortos[vitima] ||
+           (abortos[cand] == abortos[vitima] && obt[cand] < obt[vitima])) {
             vitima = cand;
         }
     }
     return vitima;
 }
 
-// Marca a vitima como abortada sob o mutex do recurso (Nivel 2) e acorda-a
-static void abortar_vitima(int vitima, int rec) {
+// Marca a vitima como abortada sob o mutex do recurso (Nivel 2) e acorda-a.
+// So regista o deadlock se a vitima ainda nao estava marcada, para nao repetir logs.
+static void abortar_vitima(int vitima, int rec, int tam_ciclo) {
     if (rec < 0 || rec >= MAX_RECURSOS) {
         return;
     }
 
     Recurso *r = &recursos[rec];
     Transacao *t = &transacoes[vitima];
-    int abortou = 0;
+    char msg[128];
 
     pthread_mutex_lock(&r->mutex);
-    if (t->rec_espera == rec && !t->abortada) {
+    pthread_mutex_lock(&grafo_espera.mutex);
+    int em_espera = (t->rec_espera == rec);
+    pthread_mutex_unlock(&grafo_espera.mutex);
+
+    if (em_espera && !t->abortada) {
+        snprintf(msg, sizeof(msg), "Deadlock detetado (%d traders no ciclo); vitima: T%d",
+                 tam_ciclo, vitima);
+        log_evento(LOG_DEADLOCK_DETETADO, ID_SUPERVISOR, msg);
+
         t->abortada = 1;
         t->num_abortos++;
-        pthread_cond_broadcast(&r->cond);
-        abortou = 1;
-    }
-    pthread_mutex_unlock(&r->mutex);
 
-    if (abortou) {
-        char msg[128];
         snprintf(msg, sizeof(msg), "Rollback forcado na transacao do T%d (recurso %d)", vitima, rec);
         log_evento(LOG_ROLLBACK, ID_SUPERVISOR, msg);
+        pthread_cond_broadcast(&r->cond);
     }
+    pthread_mutex_unlock(&r->mutex);
 }
 
 void *supervisor_thread(void *arg) {
@@ -133,14 +139,7 @@ void *supervisor_thread(void *arg) {
         int tam_ciclo = 0;
         if (encontrar_ciclo(dono_copia, espera_copia, n_traders, ciclo, &tam_ciclo)) {
             int vitima = escolher_vitima(ciclo, tam_ciclo, obt_copia, abortos_copia);
-            int rec_espera = espera_copia[vitima];
-
-            char msg[128];
-            snprintf(msg, sizeof(msg), "Deadlock detetado (%d traders no ciclo); vitima: T%d",
-                     tam_ciclo, vitima);
-            log_evento(LOG_DEADLOCK_DETETADO, ID_SUPERVISOR, msg);
-
-            abortar_vitima(vitima, rec_espera);
+            abortar_vitima(vitima, espera_copia[vitima], tam_ciclo);
         }
     }
 

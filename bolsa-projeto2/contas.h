@@ -2,6 +2,7 @@
 #ifndef CONTAS_H
 #define CONTAS_H
 
+#include <stddef.h>
 #include "comum.h"
 #include "mercado.h"    // Ordem
 
@@ -22,6 +23,8 @@ int contas_reservar(const Ordem *ordem);     // 1 = reservou, 0 = nao tem que ch
 void contas_libertar(const Ordem *ordem);    // devolve a reserva do que falta executar
 int contas_sem_reservas(int conta);          // 1 = nada reservado (saldo_res e acoes_res a zero)
 void contas_devolver_dinheiro(int conta, Dinheiro valor);
+Dinheiro contas_dinheiro_reservado(int conta);
+void contas_descrever(int conta, char *buf, size_t tamanho);  // carteira em texto
 void contas_liquidar_dinheiro(int origem, int destino, Dinheiro valor);
 void contas_liquidar_acoes(int origem, int destino, int id_acao, int quantidade);
 

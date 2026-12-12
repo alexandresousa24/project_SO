@@ -17,6 +17,8 @@ void mercado_init(int num_acoes)
         acoes[i].preco_atual = 5000 + 1000 * i;
         acoes[i].compras = NULL;
         acoes[i].vendas = NULL;
+        acoes[i].n_negocios = 0;
+        acoes[i].proxima_chegada = 0;
         pthread_mutex_init(&acoes[i].mutex, NULL);
     }
 }
@@ -36,6 +38,35 @@ Dinheiro mercado_preco(int id_acao)
     pthread_mutex_unlock(&acoes[id_acao].mutex);
 
     return preco;
+}
+
+
+Dinheiro mercado_media(int id_acao)
+{
+    Acao *a = &acoes[id_acao];
+
+    pthread_mutex_lock(&a->mutex);
+    unsigned long n = (a->n_negocios < N_HISTORICO) ? a->n_negocios : N_HISTORICO;
+    Dinheiro soma = 0;
+    for (unsigned long i = 0; i < n; i++)
+        soma += a->historico[i];
+    Dinheiro media = (n > 0) ? soma / (Dinheiro)n : a->preco_atual;
+    pthread_mutex_unlock(&a->mutex);
+
+    return media;
+}
+
+
+/* Variação do preço por fatores de mercado, em milésimos (5 = +0,5%). */
+void mercado_oscilar(int id_acao, int permil)
+{
+    Acao *a = &acoes[id_acao];
+
+    pthread_mutex_lock(&a->mutex);
+    a->preco_atual += a->preco_atual * permil / 1000;
+    if (a->preco_atual < 100)
+        a->preco_atual = 100;
+    pthread_mutex_unlock(&a->mutex);
 }
 
 
@@ -65,10 +96,11 @@ static Ordem **lista_de(const Ordem *o)
 static void inserir(Ordem *o)
 {
     Ordem **p = lista_de(o);
-    while (*p != NULL)
+    /* Por ordem de chegada: uma ordem parcialmente executada volta ao seu lugar. */
+    while (*p != NULL && (*p)->chegada < o->chegada)
         p = &(*p)->prox;
 
-    o->prox = NULL;
+    o->prox = *p;
     *p = o;
 }
 
@@ -137,6 +169,7 @@ static void negociar(Ordem *minha, Ordem *outra)
         contas_devolver_dinheiro(compra->id_trader,
                                  (compra->preco - venda->preco) * qtd);
         a->preco_atual = venda->preco;
+        a->historico[a->n_negocios++ % N_HISTORICO] = venda->preco;
 
         if (minha->quantidade == 0)
             minha->estado = ESTADO_EXECUTADA;
@@ -207,6 +240,7 @@ EstadoOrdem mercado_submeter(Ordem *ordem)
 
     pthread_cond_init(&ordem->cond, NULL);
     pthread_mutex_lock(&a->mutex);
+    ordem->chegada = a->proxima_chegada++;
 
     while (ordem->estado == ESTADO_PENDENTE && !atomic_load(&a_terminar)) {
         Ordem *outra = melhor_contraparte(ordem);

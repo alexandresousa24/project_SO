@@ -1,4 +1,5 @@
 /* contas.c — nunca se fecham dois mutex de conta ao mesmo tempo, por isso não há deadlock entre contas. */
+#include <stdio.h>
 #include "contas.h"
 
 
@@ -92,6 +93,29 @@ void contas_devolver_dinheiro(int conta, Dinheiro valor)
     contas[conta].saldo_res -= valor;
     contas[conta].saldo_disp += valor;
     pthread_mutex_unlock(&contas[conta].mutex);
+}
+
+
+Dinheiro contas_dinheiro_reservado(int conta)
+{
+    pthread_mutex_lock(&contas[conta].mutex);
+    Dinheiro reservado = contas[conta].saldo_res;
+    pthread_mutex_unlock(&contas[conta].mutex);
+
+    return reservado;
+}
+
+
+void contas_descrever(int conta, char *buf, size_t tamanho)
+{
+    Conta *c = &contas[conta];
+
+    pthread_mutex_lock(&c->mutex);
+    int usado = snprintf(buf, tamanho, "carteira: saldo %lld.%02lld, ações",
+                         (long long)(c->saldo_disp / 100), (long long)(c->saldo_disp % 100));
+    for (int j = 0; j < n_acoes && usado > 0 && (size_t)usado < tamanho; j++)
+        usado += snprintf(buf + usado, tamanho - (size_t)usado, " %d", c->acoes_disp[j]);
+    pthread_mutex_unlock(&c->mutex);
 }
 
 

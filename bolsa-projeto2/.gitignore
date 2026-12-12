@@ -1,0 +1,6 @@
+/bolsa
+/bolsa_tsan
+/teste_deadlock
+/teste_log
+*.o
+*.log

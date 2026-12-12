@@ -43,7 +43,9 @@ extern Grafo grafo_espera;
 void clearing_init(int num_contas, int num_acoes);
 void clearing_destruir(void);
 ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciador);
-ResultadoTransacao clearing_executar_ciclo(Ordem *ordens[N_ORDENS_CICLO], int id_iniciador);
+ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
+                                           Ordem *compras[N_ORDENS_CICLO],
+                                           int id_iniciador);
 void clearing_acordar_todos(void);
 void *supervisor_thread(void *arg);
 

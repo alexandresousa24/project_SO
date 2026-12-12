@@ -26,6 +26,8 @@ int duracao_seg     = 10;
 int periodo_sup_ms  = 200;
 int modo_ordem_fixa = 0;
 int modo_cruzado    = 0;
+int modo_multi      = 0;
+int atraso_aquisicao_ms = 0;
 unsigned int semente = 42;
 
 static const char *ficheiro_log = "bolsa.log";
@@ -42,6 +44,7 @@ static void mostrar_uso(const char *prog)
     fprintf(stderr, "  -p MS  período da supervisora\n");
     fprintf(stderr, "  -f     modo com ordem fixa\n");
     fprintf(stderr, "  -x     cenário da fase 3: 2 traders com ordens cruzadas (deadlock forçado)\n");
+    fprintf(stderr, "  -m     transação multilateral: 3 traders em espera circular\n");
     fprintf(stderr, "  -l F   ficheiro de log\n");
     fprintf(stderr, "  -h     esta ajuda\n");
 }
@@ -67,7 +70,7 @@ static int ler_parametros(int argc, char *argv[])
     int opcao;
     int valor;
 
-    while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:fxl:h")) != -1) {
+    while ((opcao = getopt(argc, argv, "t:a:c:d:s:p:fxml:h")) != -1) {
         int erro = 0;
 
         switch (opcao) {
@@ -83,6 +86,7 @@ static int ler_parametros(int argc, char *argv[])
             break;
         case 'f': modo_ordem_fixa = 1; break;
         case 'x': modo_cruzado = 1; break;
+        case 'm': modo_multi = 1; break;
         case 'l': ficheiro_log = optarg; break;
         default:  return -1;
         }
@@ -90,26 +94,32 @@ static int ler_parametros(int argc, char *argv[])
         if (erro)
             return -1;
     }
+    if (modo_cruzado && modo_multi) {
+        fprintf(stderr, "As opções -x e -m não se podem juntar\n");
+        return -1;
+    }
     return 0;
 }
 
 
-static void inicializar(void)
+static int inicializar(void)
 {
     char mensagem[128];
 
     /* O log é o primeiro, para os outros já poderem escrever. */
-    log_init(ficheiro_log);
+    if (log_init(ficheiro_log) != 0)
+        return -1;
     contas_init(n_traders, n_acoes);
     mercado_init(n_acoes);
     clearing_init(n_traders, n_acoes);
-    if (modo_cruzado)
-        trader_cruzado_preparar();
+    if (modo_cruzado || modo_multi)
+        trader_cenario_preparar();
 
     snprintf(mensagem, sizeof(mensagem),
              "simulação a começar: %d traders, %d ações, %d corretoras, %d s",
              n_traders, n_acoes, n_corretoras, duracao_seg);
     log_evento(LOG_INFO, ID_SUPERVISOR, mensagem);
+    return 0;
 }
 
 
@@ -118,7 +128,9 @@ static int lancar_threads(pthread_t traders[], int ids[], pthread_t *supervisora
     for (int i = 0; i < n_traders; i++) {
         /* &ids[i] e nunca &i, que muda. */
         ids[i] = i;
-        void *(*corpo)(void *) = modo_cruzado ? trader_cruzado_thread : trader_thread;
+        void *(*corpo)(void *) = modo_cruzado ? trader_cruzado_thread
+                               : modo_multi   ? trader_multi_thread
+                               : trader_thread;
 
         if (pthread_create(&traders[i], NULL, corpo, &ids[i]) != 0) {
             fprintf(stderr, "Erro ao criar o trader %d\n", i);
@@ -154,7 +166,7 @@ static void esperar_threads(pthread_t traders[], pthread_t supervisora)
 /* Rede de segurança do cenário cruzado: se o deadlock não for resolvido, falha em vez de bloquear. */
 static void alarme_cruzado(int sinal)
 {
-    static const char texto[] = "Cenário cruzado: TIMEOUT, o deadlock não foi resolvido\n";
+    static const char texto[] = "Cenário forçado: TIMEOUT, o deadlock não foi resolvido\n";
 
     (void)sinal;
     if (write(STDERR_FILENO, texto, sizeof(texto) - 1) < 0)
@@ -221,16 +233,23 @@ static int verificar_totais(void)
 }
 
 
-/* Os dois têm de acabar com a troca feita; sem -f tem de ter havido pelo menos um aborto. */
-static int verificar_cenario_cruzado(void)
+/* Todos têm de acabar com a troca feita; sem -f tem de ter havido pelo menos um aborto. */
+static int verificar_cenario(void)
 {
-    int abortos = estatisticas[0].abortadas + estatisticas[1].abortadas;
-    int ok = estatisticas[0].executadas == 1 && estatisticas[1].executadas == 1;
+    int abortos = 0;
+    int ok = 1;
+
+    for (int i = 0; i < n_traders; i++) {
+        abortos += estatisticas[i].abortadas;
+        if (estatisticas[i].executadas != 1)
+            ok = 0;
+    }
 
     if (modo_ordem_fixa ? abortos != 0 : abortos == 0)
         ok = 0;
 
-    printf("Cenário cruzado (%s): %d aborto(s), %s\n",
+    printf("Cenário %s (%s): %d aborto(s), %s\n",
+           modo_multi ? "multilateral" : "cruzado",
            modo_ordem_fixa ? "ordem fixa" : "ordem livre", abortos,
            ok ? "OK" : "FALHOU");
     return ok;
@@ -266,20 +285,22 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (modo_cruzado) {
-        n_traders = 2;
-        if (n_acoes < 2)
-            n_acoes = 2;
+    if (modo_cruzado || modo_multi) {
+        n_traders = modo_multi ? N_ORDENS_CICLO : 2;
+        if (n_acoes < n_traders)
+            n_acoes = n_traders;
+        atraso_aquisicao_ms = 2;
     }
 
-    inicializar();
+    if (inicializar() != 0)
+        return 1;
 
     if (lancar_threads(traders, ids, &supervisora) != 0) {
         parar_simulacao();
         return 1;
     }
 
-    if (modo_cruzado) {
+    if (modo_cruzado || modo_multi) {
         executar_cenario_cruzado(traders, supervisora);
     } else {
         sleep((unsigned int)duracao_seg);
@@ -288,13 +309,15 @@ int main(int argc, char *argv[])
         esperar_threads(traders, supervisora);
     }
 
+    /* Antes de verificar: devolve as reservas de quem desistiu. */
+    if (modo_cruzado || modo_multi)
+        trader_cenario_terminar();
+
     mostrar_estatisticas();
     int ok = verificar_totais();
 
-    if (modo_cruzado) {
-        trader_cruzado_terminar();
-        ok = verificar_cenario_cruzado() && ok;
-    }
+    if (modo_cruzado || modo_multi)
+        ok = verificar_cenario() && ok;
     limpar();
 
     return ok ? 0 : 1;
