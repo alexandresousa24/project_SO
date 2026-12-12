@@ -257,7 +257,7 @@ EstadoOrdem mercado_submeter(Ordem *ordem)
 }
 
 
-// O estado final já foi atualizado antes de notificar
+// Só acorda quem espera pela ordem, o estado é atualizado depois pelo mercado
 void ordem_notificar(Ordem *ordem, ResultadoTransacao resultado)
 {
     (void)resultado;

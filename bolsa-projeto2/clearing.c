@@ -43,7 +43,7 @@ static int adquirir_recurso(int id_trans, int id_rec) {
 
     pthread_mutex_lock(&r->mutex);
 
-    // Marca no grafo que esta a espera
+    // Marca no grafo que está à espera
     pthread_mutex_lock(&grafo_espera.mutex);
     t->rec_espera = id_rec;
     grafo_espera.espera_de[id_trans] = id_rec;
@@ -64,7 +64,7 @@ static int adquirir_recurso(int id_trans, int id_rec) {
     grafo_espera.espera_de[id_trans] = -1;
 
     if (t->abortada || atomic_load(&a_terminar)) {
-        t->abortada = 0;                            // repoe a flag antes de sair
+        t->abortada = 0;                            // repõe a flag antes de sair
         pthread_mutex_unlock(&grafo_espera.mutex);
         pthread_mutex_unlock(&r->mutex);
         return 0;
@@ -78,7 +78,7 @@ static int adquirir_recurso(int id_trans, int id_rec) {
     return 1;
 }
 
-// Larga o recurso e acorda quem esta a espera
+// Larga o recurso e acorda quem está à espera
 static void libertar_recurso(int id_rec) {
     Recurso *r = &recursos[id_rec];
 
@@ -92,7 +92,7 @@ static void libertar_recurso(int id_rec) {
     pthread_mutex_unlock(&r->mutex);
 }
 
-// Larga tudo o que ja tinha agarrado
+// Larga tudo o que já tinha agarrado
 static void libertar_obtidos(Transacao *t) {
     for (int i = t->num_obtidos - 1; i >= 0; i--) {
         libertar_recurso(t->rec_obtidos[i]);
@@ -207,7 +207,7 @@ ResultadoTransacao clearing_executar(Ordem *compra, Ordem *venda, int id_iniciad
     return RES_EXECUTADA;
 }
 
-// Troca em circulo entre 3 traders
+// Troca em círculo entre 3 traders
 ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
                                            Ordem *compras[N_ORDENS_CICLO],
                                            int id_iniciador) {
@@ -235,7 +235,7 @@ ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
     Transacao *t = &transacoes[id_iniciador];
     t->num_necessarios = 0;
 
-    // Pede recursos a comecar no iniciador para permitir ciclos
+    // Pede recursos a começar no iniciador para permitir ciclos
     for (int k = 0; k < N_ORDENS_CICLO; k++) {
         Ordem *v = vendas[(pos + k) % N_ORDENS_CICLO];
         adicionar_recurso(t, REC_DINHEIRO(v->id_trader));
@@ -258,7 +258,7 @@ ResultadoTransacao clearing_executar_ciclo(Ordem *vendas[N_ORDENS_CICLO],
 
         contas_liquidar_dinheiro(dest, orig, vendas[i]->preco * qtd);
         contas_liquidar_acoes(orig, dest, vendas[i]->id_acao, qtd);
-        // Devolve a diferenca se comprou mais barato do que reservou
+        // Devolve a diferença se comprou mais barato do que reservou
         contas_devolver_dinheiro(dest, (compras[i]->preco - vendas[i]->preco) * qtd);
     }
 

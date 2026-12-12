@@ -83,7 +83,7 @@ static int rodada(void)
     pthread_join(tb, NULL);
     pthread_barrier_destroy(&barreira);
 
-    // A clearing house não mexe nas reservas, por isso quem não executou devolve tudo
+    // A clearing house não mexe nas reservas quando não executa, por isso essa transação devolve tudo
     if (a.res != RES_EXECUTADA) { contas_libertar(&c1); contas_libertar(&v2); }
     if (b.res != RES_EXECUTADA) { contas_libertar(&c2); contas_libertar(&v1); }
 
